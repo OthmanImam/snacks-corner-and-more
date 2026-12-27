@@ -78,6 +78,10 @@ textarea:focus-visible, summary:focus-visible, [tabindex]:focus-visible {
   box-shadow: 0 6px 16px rgba(232, 106, 58, 0.28);
   flex-shrink: 0;
 }
+.brand-logo {
+  width: 64px; height: 64px; object-fit: contain; border-radius: 16px; flex-shrink: 0;
+  background: #fff; box-shadow: 0 4px 14px rgba(90,45,20,0.08);
+}
 .brand-name { margin: 0; font-family: var(--font-baloo), 'Baloo 2', cursive; font-weight: 800; font-size: 22px; line-height: 1.1; color: var(--ink); }
 .brand-and { color: var(--brand-dark); }
 .brand-tag { margin: 2px 0 0; font-size: 13px; color: var(--ink-muted); font-weight: 600; }

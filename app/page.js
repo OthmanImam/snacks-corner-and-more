@@ -377,7 +377,7 @@ export default function Home() {
 
       <header className="site-header">
         <div className="brand" role="button" tabIndex={0} aria-label="Go to menu" onClick={() => setView("menuView")} onKeyDown={(e)=>e.key==="Enter"&&setView("menuView")} title="Go to menu">
-          <div className="brand-mark">SC</div>
+          <img src="/snacks-corner-logo-2400.png" alt="Snacks Corner and More logo" className="brand-logo" />
           <div>
             <p className="brand-name">{brandParts.main} {brandParts.and ? <span className="brand-and">{brandParts.and}</span> : null}</p>
             <p className="brand-tag">{state.settings.tagline}</p>
