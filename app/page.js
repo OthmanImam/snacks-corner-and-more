@@ -84,9 +84,24 @@ function statusLabel(status) {
   return map[status] || status;
 }
 
+
+function makeParticles() {
+  const out = [];
+  for (let i = 0; i < 42; i++) {
+    const isStar = i % 2 === 0;
+    const size = 9 + ((i * 7) % 12); // 9-20
+    const left = (i * 23) % 96; // 0-95
+    const duration = 7 + ((i * 9) % 10); // 7-16
+    const delay = -((i * 11) % 17); // -0..-16
+    out.push({ id: i, kind: isStar ? "star" : "snow", char: isStar ? "?" : "?", size, left, duration, delay });
+  }
+  return out;
+}
+const PARTICLES = makeParticles();
 export default function Home() {
   const [state, setState] = useState(seedState());
   const [hydrated, setHydrated] = useState(false);
+  const [theme, setTheme] = useState("light");
   const [session, setSession] = useState(null);
   const [view, setView] = useState("menuView");
   const [activeCategory, setActiveCategory] = useState("All");
@@ -128,6 +143,8 @@ export default function Home() {
     setSettingsForm(loaded.settings);
     setSession(loadSession());
     setDeviceId(getDeviceId());
+    const savedTheme = typeof window !== "undefined" ? localStorage.getItem("scam_theme") : null;
+    if (savedTheme === "dark" || savedTheme === "light") setTheme(savedTheme);
     setHydrated(true);
   }, []);
 
@@ -375,6 +392,23 @@ export default function Home() {
         <span className="blob b1"></span><span className="blob b2"></span><span className="blob b3"></span>
       </div>
 
+      <div className="fall-layer" aria-hidden="true">
+        {PARTICLES.map((p) => (
+          <span
+            key={p.id}
+            className={`particle ${p.kind}`}
+            style={{
+              left: `${p.left}%`,
+              fontSize: `${p.size}px`,
+              animationDuration: `${p.duration}s`,
+              animationDelay: `${p.delay}s`,
+            }}
+          >
+            {p.char}
+          </span>
+        ))}
+      </div>
+
       <header className="site-header">
         <div className="brand" role="button" tabIndex={0} aria-label="Go to menu" onClick={() => setView("menuView")} onKeyDown={(e)=>e.key==="Enter"&&setView("menuView")} title="Go to menu">
           <img src="/snacks-corner-logo-2400.png" alt="Snacks Corner and More logo" className="brand-logo" />
@@ -387,6 +421,9 @@ export default function Home() {
           <button className={`nav-btn ${view==="menuView"?"active":""}`} aria-pressed={view==="menuView"} onClick={() => setView("menuView")}>Menu</button>
           <button className={`nav-btn ${view==="trackView"?"active":""}`} aria-pressed={view==="trackView"} onClick={() => setView("trackView")}>My Orders</button>
           <button className={`nav-btn ${view==="staffView"?"active":""}`} aria-pressed={view==="staffView"} onClick={() => setView("staffView")}>Staff</button>
+                  <button type="button" className="theme-toggle" onClick={() => setTheme((t) => t === "dark" ? "light" : "dark")} aria-pressed={theme === "dark"} aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}>
+            {theme === "dark" ? "? Light" : "?? Dark"}
+          </button>
         </nav>
       </header>
 
