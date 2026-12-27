@@ -3,6 +3,11 @@ import "./globals.css";
 export const metadata = {
   title: "Snacks Corner and More",
   description: "Tasty snacks, good vibes, always! Order on WhatsApp.",
+  icons: {
+    icon: "/snacks-corner-logo-2400.png",
+    apple: "/snacks-corner-logo-2400.png",
+    shortcut: "/snacks-corner-logo-2400.png",
+  },
 };
 
 // Fonts are loaded via <link> below (not next/font/google, which broke
