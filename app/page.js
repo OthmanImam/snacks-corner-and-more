@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 const STORAGE_KEY = "scam_v1";
 const DEVICE_KEY = "scam_device_v1";
 const SESSION_KEY = "scam_session_v1";
+const THEME_KEY = "scam_theme";
 
 function uid() {
   return "id_" + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
@@ -93,7 +94,7 @@ function makeParticles() {
     const left = (i * 23) % 96; // 0-95
     const duration = 7 + ((i * 9) % 10); // 7-16
     const delay = -((i * 11) % 17); // -0..-16
-    out.push({ id: i, kind: isStar ? "star" : "snow", char: isStar ? "?" : "?", size, left, duration, delay });
+    out.push({ id: i, kind: isStar ? "star" : "snow", char: isStar ? "\u2605" : "\u2744", size, left, duration, delay });
   }
   return out;
 }
@@ -143,10 +144,17 @@ export default function Home() {
     setSettingsForm(loaded.settings);
     setSession(loadSession());
     setDeviceId(getDeviceId());
-    const savedTheme = typeof window !== "undefined" ? localStorage.getItem("scam_theme") : null;
+    const savedTheme = typeof window !== "undefined" ? localStorage.getItem(THEME_KEY) : null;
     if (savedTheme === "dark" || savedTheme === "light") setTheme(savedTheme);
     setHydrated(true);
   }, []);
+
+  // Apply theme to <html data-theme> and persist it whenever it changes.
+  useEffect(() => {
+    if (!hydrated) return;
+    document.documentElement.setAttribute("data-theme", theme);
+    try { localStorage.setItem(THEME_KEY, theme); } catch {}
+  }, [theme, hydrated]);
 
   useEffect(() => {
     if (!hydrated) return;
@@ -160,6 +168,9 @@ export default function Home() {
   }, [toast]);
 
   function showToast(msg) { setToast(msg); }
+  function toggleTheme() { setTheme((t) => (t === "dark" ? "light" : "dark")); }
+  const isDark = theme === "dark";
+  const themeLabel = isDark ? "Switch to Light mode" : "Switch to Dark mode";
   function persistSession(sess) {
     setSession(sess);
     if (typeof window !== "undefined") {
@@ -392,6 +403,7 @@ export default function Home() {
         <span className="blob b1"></span><span className="blob b2"></span><span className="blob b3"></span>
       </div>
 
+      {isDark ? (
       <div className="fall-layer" aria-hidden="true">
         {PARTICLES.map((p) => (
           <span
@@ -408,6 +420,7 @@ export default function Home() {
           </span>
         ))}
       </div>
+      ) : null}
 
       <header className="site-header">
         <div className="brand" role="button" tabIndex={0} aria-label="Go to menu" onClick={() => setView("menuView")} onKeyDown={(e)=>e.key==="Enter"&&setView("menuView")} title="Go to menu">
@@ -417,15 +430,16 @@ export default function Home() {
             <p className="brand-tag">{state.settings.tagline}</p>
           </div>
         </div>
-        <nav className="top-nav">
-          <button className={`nav-btn ${view==="menuView"?"active":""}`} aria-pressed={view==="menuView"} onClick={() => setView("menuView")}>Menu</button>
-          <button className={`nav-btn ${view==="trackView"?"active":""}`} aria-pressed={view==="trackView"} onClick={() => setView("trackView")}>My Orders</button>
-          <button className={`nav-btn ${view==="staffView"?"active":""}`} aria-pressed={view==="staffView"} onClick={() => setView("staffView")}>Staff login</button>
-        </nav>
-        <button type="button" className="theme-toggle header-theme-toggle" onClick={() => setTheme((t) => t === "dark" ? "light" : "dark")} aria-pressed={theme === "dark"} aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}>
-          {theme === "dark" ? "? Light mode" : "? Dark mode"}
-        </button>
+        <div className="header-actions">
+          <nav className="top-nav" aria-label="Main">
+            <button className={`nav-btn ${view==="menuView"?"active":""}`} aria-pressed={view==="menuView"} onClick={() => setView("menuView")}>Menu</button>
+            <button className={`nav-btn ${view==="trackView"?"active":""}`} aria-pressed={view==="trackView"} onClick={() => setView("trackView")}>My Orders</button>
+            <button className={`nav-btn ${view==="staffView"?"active":""}`} aria-pressed={view==="staffView"} onClick={() => setView("staffView")}>Staff login</button>
+          </nav>
+          <button type="button" className="theme-toggle header-theme-toggle" onClick={toggleTheme} aria-pressed={isDark} aria-label={themeLabel}>{themeLabel}</button>
+        </div>
       </header>
+
 
       <main>
         {view === "menuView" && (

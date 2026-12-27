@@ -671,11 +671,37 @@ button, .nav-btn, .pill, .add-btn, .qty-btn, .tab-btn, .btn-sm, .status-select, 
 [data-theme="dark"] .logo-circle, [data-theme="dark"] .brand-logo { background: #1b1710; }
 
 /* header theme toggle placement */
-.header-theme-toggle {
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   margin-left: auto;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.header-theme-toggle {
   white-space: nowrap;
+  flex-shrink: 0;
 }
 @media (max-width: 700px) {
-  .header-theme-toggle { order: 3; margin-left: 0; }
-  .top-nav { order: 4; }
+  .site-header { flex-wrap: wrap; gap: 12px; }
+  .brand { flex: 1 1 auto; min-width: 0; }
+  .header-actions { order: 3; width: 100%; margin-left: 0; justify-content: flex-start; }
+  .top-nav { flex: 1 1 auto; }
 }
+@media (max-width: 420px) {
+  .header-actions { flex-direction: column; align-items: stretch; }
+  .header-actions .top-nav { width: 100%; }
+  .header-theme-toggle { width: 100%; justify-content: center; }
+}
+
+/* Dark-mode hover surfaces (avoid light backgrounds washing out dark text) */
+[data-theme="dark"] .nav-btn:hover { background: #2a2112; color: var(--ink); }
+[data-theme="dark"] .qty-btn:hover { background: #2a2112; color: var(--ink); }
+[data-theme="dark"] .tab-btn:hover { background: #2a2112; color: var(--ink); }
+[data-theme="dark"] .btn-ghost:hover { background: #2a2112; }
+[data-theme="dark"] .btn-sm:hover { background: #2a2112; }
+[data-theme="dark"] .btn-secondary:hover { background: #2a2112; }
+
+/* Smooth theme switch (disabled under reduced-motion rule above) */
+body { transition: background-color var(--transition), color var(--transition); }
