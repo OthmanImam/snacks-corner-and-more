@@ -430,17 +430,10 @@ export default function Home() {
             <p className="brand-tag">{state.settings.tagline}</p>
           </div>
         </div>
-        <div className="header-actions">
-          <nav className="top-nav" aria-label="Main">
-            <button className={`nav-btn ${view==="menuView"?"active":""}`} aria-pressed={view==="menuView"} onClick={() => setView("menuView")}>Menu</button>
-            <button className={`nav-btn ${view==="trackView"?"active":""}`} aria-pressed={view==="trackView"} onClick={() => setView("trackView")}>My Orders</button>
-            <button className={`nav-btn ${view==="staffView"?"active":""}`} aria-pressed={view==="staffView"} onClick={() => setView("staffView")}>Staff login</button>
-          </nav>
-          <button type="button" className="theme-toggle header-theme-toggle" onClick={toggleTheme} aria-pressed={isDark} aria-label={themeLabel}>
-            <span className="theme-icon">{isDark ? "?" : "?"}</span>
-            <span className="theme-label">{isDark ? "Light" : "Dark"}</span>
-          </button>
-        </div>
+        <nav className="top-nav" aria-label="Main">
+          <button className={`nav-btn ${view==="menuView"?"active":""}`} aria-pressed={view==="menuView"} onClick={() => setView("menuView")}>Menu</button>
+          <button className={`nav-btn ${view==="trackView"?"active":""}`} aria-pressed={view==="trackView"} onClick={() => setView("trackView")}>My Orders</button>
+        </nav>
       </header>
 
 
@@ -831,7 +824,10 @@ export default function Home() {
       </main>
 
       <footer className="site-footer">
-        <p>© {new Date().getFullYear()} {state.settings.shopName} · Made with love.</p>
+        <p>? {new Date().getFullYear()} {state.settings.shopName} ? Made with love.</p>
+        <button type="button" className="theme-toggle footer-theme-toggle" onClick={toggleTheme} aria-pressed={isDark} aria-label={themeLabel} title={themeLabel}>
+          <span className="theme-icon" aria-hidden="true">{isDark ? "?" : "?"}</span>
+        </button>
       </footer>
 
       {modalOpen && (
