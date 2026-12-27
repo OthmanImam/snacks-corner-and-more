@@ -826,7 +826,7 @@ export default function Home() {
       <footer className="site-footer">
         <p>? {new Date().getFullYear()} {state.settings.shopName} ? Made with love.</p>
         <button type="button" className="theme-toggle footer-theme-toggle" onClick={toggleTheme} aria-pressed={isDark} aria-label={themeLabel} title={themeLabel}>
-          <span className="theme-icon" aria-hidden="true">{isDark ? "?" : "?"}</span>
+          <span className="theme-icon" aria-hidden="true">{isDark ? "☀" : "☾"}</span>
         </button>
       </footer>
 
