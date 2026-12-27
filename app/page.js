@@ -436,7 +436,10 @@ export default function Home() {
             <button className={`nav-btn ${view==="trackView"?"active":""}`} aria-pressed={view==="trackView"} onClick={() => setView("trackView")}>My Orders</button>
             <button className={`nav-btn ${view==="staffView"?"active":""}`} aria-pressed={view==="staffView"} onClick={() => setView("staffView")}>Staff login</button>
           </nav>
-          <button type="button" className="theme-toggle header-theme-toggle" onClick={toggleTheme} aria-pressed={isDark} aria-label={themeLabel}>{themeLabel}</button>
+          <button type="button" className="theme-toggle header-theme-toggle" onClick={toggleTheme} aria-pressed={isDark} aria-label={themeLabel}>
+            <span className="theme-icon">{isDark ? "?" : "?"}</span>
+            <span className="theme-label">{isDark ? "Light" : "Dark"}</span>
+          </button>
         </div>
       </header>
 
