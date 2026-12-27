@@ -176,7 +176,7 @@ main { position: relative; z-index: 1; max-width: 1280px; margin: 0 auto; paddin
 .items-grid .item-card:nth-child(6) { animation-delay: .20s; }
 .items-grid .item-card:nth-child(n+7) { animation-delay: .24s; }
 .hero-emojis { margin-top: 16px; font-size: 26px; letter-spacing: 6px; }
-.add-btn {
+.add-btn { position: relative;
   width: 38px; height: 38px; border-radius: 12px; border: 1px solid var(--line-strong);
   background: #fff; color: var(--brand); font-size: 22px; font-weight: 700;
   display: grid; place-items: center; line-height: 1;
@@ -504,3 +504,25 @@ main { position: relative; z-index: 1; max-width: 1280px; margin: 0 auto; paddin
 }
 
 
+
+
+/* cart count badge on add button */
+.add-count {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--brand);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 20px;
+  text-align: center;
+  box-shadow: 0 4px 10px rgba(232, 106, 58, 0.35);
+  border: 2px solid #fff;
+  pointer-events: none;
+}
+.add-btn:hover:not(:disabled) .add-count { background: var(--brand-dark); }

@@ -450,9 +450,15 @@ export default function Home() {
                       ) : null}
                       <div className="item-bottom">
                         <div className="item-price">{naira(item.price)}</div>
-                        {!item.available ? <span className="sold-out">Sold out</span> : (
-                          <button className="add-btn" aria-label={`Add ${item.name}`} onClick={() => addToCart(item.id)}>+</button>
-                        )}
+                        {!item.available ? <span className="sold-out">Sold out</span> : (() => {
+                          const inCart = cart.find((l) => l.itemId === item.id)?.qty || 0;
+                          return (
+                            <button className="add-btn" aria-label={`Add ${item.name}${inCart ? `, ${inCart} in box` : ""}`} onClick={() => addToCart(item.id)}>
+                              +
+                              {inCart > 0 && <span className="add-count">{inCart}</span>}
+                            </button>
+                          );
+                        })()}
                       </div>
                     </article>
                   ))}
