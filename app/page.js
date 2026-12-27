@@ -1,813 +1,740 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
-const STORAGE_KEY = "scam_v1";
-const DEVICE_KEY = "scam_device_v1";
-const SESSION_KEY = "scam_session_v1";
+const STORAGE_KEY = "scam_v2";
 
-function uid() {
-  return "id_" + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
-}
-function orderId() {
-  return "SC-" + Date.now().toString().slice(-6);
-}
+const SAMPLE_MENU = [
+  { id: "puff", group: "Small bites", name: "Puff-puff", price: 1000, emoji: "🧆", photo: "", available: true, ingredients: "Flour, sugar, yeast, water, vegetable oil.", amounts: "About 10 pieces per serving (sample).", allergens: "Contains wheat/gluten. Fried in shared oil." },
+  { id: "meatpie", group: "Small bites", name: "Meat pie", price: 1200, emoji: "🥧", photo: "", available: true, ingredients: "Flour, margarine, minced beef, potato, carrot, seasoning.", amounts: "1 piece (sample).", allergens: "Contains wheat/gluten; may contain milk/egg." },
+  { id: "sausage", group: "Small bites", name: "Sausage roll", price: 700, emoji: "🌭", photo: "", available: true, ingredients: "Flour, margarine, sausage, egg wash.", amounts: "1 roll (sample).", allergens: "Contains wheat/gluten and egg." },
+  { id: "samosa", group: "Small bites", name: "Samosa", price: 1500, emoji: "🥟", photo: "", available: true, ingredients: "Flour wrap, minced beef/veg, onion, spices.", amounts: "4 pieces per serving (sample).", allergens: "Contains wheat/gluten." },
+  { id: "zobo", group: "Cold drinks", name: "Zobo", price: 800, emoji: "🥤", photo: "", available: true, ingredients: "Hibiscus leaves, ginger, pineapple peel, sugar (sample).", amounts: "1 bottle/cup (sample).", allergens: "No common allergens declared (sample)." },
+  { id: "chapman", group: "Cold drinks", name: "Chapman", price: 2000, emoji: "🍹", photo: "", available: true, ingredients: "Mixed fruit soda, grenadine, bitters, citrus, cucumber (sample).", amounts: "1 cup (sample).", allergens: "May contain traces depending on mixer/bitters (sample)." },
+];
 
-const DEFAULT_SETTINGS = {
-  shopName: "Snacks Corner and More",
-  tagline: "Tasty snacks, good vibes, always!",
-  bannerText: "Sample banner: order party packs 2 days ahead.",
-  whatsappNumber: "",
-  chefWhatsappNumber: "",
-  adminPassword: "admin123",
-  chefPassword: "chef123",
+const SAMPLE_ORDERS = [
+  { id: "SC-1001", customer: "Amaka (sample)", time: "Today, 10:15 AM", items: [{ name: "Puff-puff", qty: 2 }, { name: "Zobo", qty: 1 }], total: 2800, note: "No pepper please.", status: "Pending" },
+  { id: "SC-1002", customer: "Tunde (sample)", time: "Today, 11:40 AM", items: [{ name: "Meat pie", qty: 1 }, { name: "Chapman", qty: 2 }], total: 5200, note: "", status: "Preparing" },
+  { id: "SC-1003", customer: "Chioma (sample)", time: "Today, 12:05 PM", items: [{ name: "Samosa", qty: 1 }], total: 1500, note: "Allergy: no egg.", status: "Ready" },
+];
+
+const SAMPLE_REQUESTS = [
+  { id: "RQ-2001", type: "Bulk order", name: "Ngozi (sample)", date: "2026-12-31", qty: "30 guests", details: "Small chops for office meeting. Please confirm options.", status: "New" },
+  { id: "RQ-2002", type: "Service request", name: "Ibrahim (sample)", date: "2027-01-05", qty: "50 snack packs", details: "Birthday party service. Need delivery quote.", status: "New" },
+];
+
+const DEFAULT_SHOP = {
+  open: true,
+  bannerReleased: false,
+  bannerText: "Fresh snacks today — order before 4 PM! (sample banner)",
+  whatsappNumber: "", // do not invent real contact details
+  hours: "Mon–Sat, 9:00 AM – 6:00 PM (sample)",
+  deliveryFee: "₦1,500 within city (sample)",
 };
 
-function defaultMenu() {
-  return [
-    { id: uid(), name: "Puff-puff (10 pieces)", category: "Small bites", price: 1000, emoji: "🧆", available: true, ingredients: "Flour 30 g, sugar 5 g, yeast 0.5 g, per piece. Contains wheat." },
-    { id: uid(), name: "Meat pie", category: "Small bites", price: 1200, emoji: "🥧", available: true, ingredients: "Flour 70 g, margarine 25 g, beef 35 g, potato 20 g, per pie. Contains wheat; margarine may contain milk." },
-    { id: uid(), name: "Sausage roll", category: "Small bites", price: 700, emoji: "🌭", available: true, ingredients: "Flour 40 g, margarine 15 g, sausage 30 g, egg wash, per roll. Contains wheat and egg." },
-    { id: uid(), name: "Samosa (4 pieces)", category: "Small bites", price: 1500, emoji: "🥟", available: true, ingredients: "Flour wrap 15 g, beef 20 g, onion 8 g, per piece. Contains wheat." },
-    { id: uid(), name: "Small chops pack", category: "Small bites", price: 3500, emoji: "🍢", available: true, ingredients: "Puff-puff 4, samosa 2, spring roll 2, chicken 2, per pack. Contains wheat." },
-    { id: uid(), name: "Zobo", category: "Cold drinks", price: 800, emoji: "🥤", available: true, ingredients: "Hibiscus 8 g, ginger 3 g, sugar 20 g, per bottle." },
-    { id: uid(), name: "Chapman", category: "Cold drinks", price: 2000, emoji: "🍹", available: true, ingredients: "Fruit soda 300 ml, grenadine 20 ml, bitters, per cup." },
-  ];
-}
+function naira(n) { return "₦" + Number(n || 0).toLocaleString("en-NG"); }
 
-function seedState() {
-  return { settings: { ...DEFAULT_SETTINGS }, menu: defaultMenu(), orders: [] };
-}
-
-function loadState() {
-  if (typeof window === "undefined") return seedState();
+function loadSaved() {
+  if (typeof window === "undefined") return null;
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return seedState();
-    const parsed = JSON.parse(raw);
-    if (!parsed || !Array.isArray(parsed.menu) || !Array.isArray(parsed.orders) || !parsed.settings) return seedState();
-    const defaults = defaultMenu();
-    const defaultByName = {};
-    defaults.forEach((d) => { defaultByName[d.name] = d; });
-    parsed.settings = { ...DEFAULT_SETTINGS, ...parsed.settings };
-    parsed.menu = parsed.menu.map((m) => ({
-      ingredients: "",
-      ...m,
-      ingredients: m.ingredients || (defaultByName[m.name] ? defaultByName[m.name].ingredients : "") || "",
-    }));
-    return parsed;
-  } catch {
-    return seedState();
+    if (!raw) return null;
+    return JSON.parse(raw);
+  } catch { return null; }
+}
+
+function makeParticles() {
+  // 42 particles alternating star/snowflake
+  const out = [];
+  for (let i = 0; i < 42; i++) {
+    const isStar = i % 2 === 0;
+    const size = 9 + Math.round((i * 37 % 12)); // 9-20 deterministic spread
+    const left = (i * 23) % 96; // 0-95
+    const duration = 7 + (i * 13 % 10); // 7-16
+    const delay = -((i * 29 % 160) / 10); // 0 to -15.9s
+    out.push({
+      id: i,
+      kind: isStar ? "star" : "snow",
+      char: isStar ? "★" : "❄",
+      size,
+      left,
+      duration,
+      delay,
+    });
   }
+  return out;
 }
 
-function getDeviceId() {
-  if (typeof window === "undefined") return "server";
-  let d = localStorage.getItem(DEVICE_KEY);
-  if (!d) { d = uid(); localStorage.setItem(DEVICE_KEY, d); }
-  return d;
-}
-
-function loadSession() {
-  if (typeof window === "undefined") return null;
-  try { return JSON.parse(sessionStorage.getItem(SESSION_KEY) || "null"); } catch { return null; }
-}
-
-function naira(n) { return "₦" + (Number(n) || 0).toLocaleString("en-NG"); }
-function fmtDate(iso) {
-  try { return new Date(iso).toLocaleString("en-NG", { dateStyle: "medium", timeStyle: "short" }); }
-  catch { return iso; }
-}
-function normalizeWhatsAppNumber(raw) { return String(raw || "").replace(/[^\d]/g, ""); }
-function statusLabel(status) {
-  const map = { pending: "Pending", preparing: "Preparing", ready: "Ready", delivered: "Delivered", cancelled: "Cancelled" };
-  return map[status] || status;
-}
+const PARTICLES = makeParticles();
 
 export default function Home() {
-  const [state, setState] = useState(seedState());
+  const [view, setView] = useState("customer");
+  const [adminTab, setAdminTab] = useState("today");
+  const [menu, setMenu] = useState(SAMPLE_MENU);
+  const [cart, setCart] = useState({}); // id -> qty
+  const [specialRequest, setSpecialRequest] = useState("");
+  const [shop, setShop] = useState(DEFAULT_SHOP);
+  const [orders, setOrders] = useState(SAMPLE_ORDERS);
+  const [requests, setRequests] = useState(SAMPLE_REQUESTS);
+  const [openIngredients, setOpenIngredients] = useState({});
+  const [bulkOpen, setBulkOpen] = useState(false);
+  const [bulkForm, setBulkForm] = useState({ type: "Bulk order", name: "", date: "", qty: "", details: "" });
+  const [bulkSent, setBulkSent] = useState("");
+  const [chatOpen, setChatOpen] = useState(false);
+  const [chatInput, setChatInput] = useState("");
+  const [chatMessages, setChatMessages] = useState([
+    { from: "bot", text: "Hi! I'm the Snacks Corner automated assistant. I can help with prices, delivery, payment, bulk orders, and placing an order." },
+  ]);
+  const [chatTyping, setChatTyping] = useState(false);
   const [hydrated, setHydrated] = useState(false);
-  const [session, setSession] = useState(null);
-  const [view, setView] = useState("menuView");
-  const [activeCategory, setActiveCategory] = useState("All");
-  const [cart, setCart] = useState([]);
-  const [toast, setToast] = useState("");
-  const [deviceId, setDeviceId] = useState("");
-
-  // customer form
-  const [custName, setCustName] = useState("");
-  const [custPhone, setCustPhone] = useState("");
-  const [custNote, setCustNote] = useState("");
-  const [orderHint, setOrderHint] = useState("Your order is saved and WhatsApp opens with the details.");
-
-  // bulk
-  const [bulkName, setBulkName] = useState("");
-  const [bulkDetails, setBulkDetails] = useState("");
-  const [bulkHint, setBulkHint] = useState("Sends your request on WhatsApp to the Chief Chef.");
-
-  // staff
-  const [loginRole, setLoginRole] = useState("admin");
-  const [loginPass, setLoginPass] = useState("");
-  const [loginError, setLoginError] = useState("");
-  const [staffTab, setStaffTab] = useState("tabOrders");
-  const [orderFilter, setOrderFilter] = useState("all");
-
-  // modal
-  const [modalOpen, setModalOpen] = useState(false);
-  const [editingItem, setEditingItem] = useState(null);
-  const [itemForm, setItemForm] = useState({ name: "", category: "", emoji: "", price: "", available: "true", ingredients: "" });
-  const [itemError, setItemError] = useState("");
-
-  // settings form
-  const [settingsForm, setSettingsForm] = useState(DEFAULT_SETTINGS);
-  const [settingsHint, setSettingsHint] = useState("");
+  const chatEndRef = useRef(null);
 
   useEffect(() => {
-    const loaded = loadState();
-    setState(loaded);
-    setSettingsForm(loaded.settings);
-    setSession(loadSession());
-    setDeviceId(getDeviceId());
+    const saved = loadSaved();
+    if (saved) {
+      if (saved.menu) setMenu(saved.menu);
+      if (saved.cart) setCart(saved.cart);
+      if (typeof saved.specialRequest === "string") setSpecialRequest(saved.specialRequest);
+      if (saved.shop) setShop({ ...DEFAULT_SHOP, ...saved.shop });
+      if (saved.orders) setOrders(saved.orders);
+      if (saved.requests) setRequests(saved.requests);
+    }
     setHydrated(true);
   }, []);
 
   useEffect(() => {
     if (!hydrated) return;
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-  }, [state, hydrated]);
+    const payload = { menu, cart, specialRequest, shop, orders, requests };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+  }, [menu, cart, specialRequest, shop, orders, requests, hydrated]);
 
   useEffect(() => {
-    if (!toast) return;
-    const t = setTimeout(() => setToast(""), 2600);
-    return () => clearTimeout(t);
-  }, [toast]);
+    if (chatEndRef.current) chatEndRef.current.scrollIntoView({ behavior: "smooth" });
+  }, [chatMessages, chatTyping, chatOpen]);
 
-  function showToast(msg) { setToast(msg); }
-  function persistSession(sess) {
-    setSession(sess);
-    if (typeof window !== "undefined") {
-      if (sess) sessionStorage.setItem(SESSION_KEY, JSON.stringify(sess));
-      else sessionStorage.removeItem(SESSION_KEY);
+  const groupedMenu = useMemo(() => {
+    const groups = [];
+    for (const item of menu) {
+      let g = groups.find((x) => x.name === item.group);
+      if (!g) { g = { name: item.group, items: [] }; groups.push(g); }
+      g.items.push(item);
     }
-  }
+    // Ensure requested groups order
+    const order = ["Small bites", "Cold drinks"];
+    groups.sort((a,b) => {
+      const ia = order.indexOf(a.name); const ib = order.indexOf(b.name);
+      return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+    });
+    return groups;
+  }, [menu]);
 
-  const categories = useMemo(() => {
-    const cats = [];
-    state.menu.forEach((m) => { if (!cats.includes(m.category)) cats.push(m.category); });
-    return ["All", ...cats];
-  }, [state.menu]);
+  const total = useMemo(() => {
+    return menu.reduce((sum, item) => sum + (cart[item.id] || 0) * item.price, 0);
+  }, [menu, cart]);
 
-  const visibleItems = useMemo(() => {
-    return state.menu.filter((m) => activeCategory === "All" || m.category === activeCategory);
-  }, [state.menu, activeCategory]);
+  const totalCount = useMemo(() => Object.values(cart).reduce((a,b)=>a + (Number(b)||0), 0), [cart]);
 
-  const cartCount = cart.reduce((s, l) => s + l.qty, 0);
-  const cartTotal = cart.reduce((sum, l) => {
-    const item = state.menu.find((m) => m.id === l.itemId);
-    return sum + (item ? item.price * l.qty : 0);
-  }, 0);
-
-  const myOrders = useMemo(() => state.orders.filter((o) => o.deviceId === deviceId), [state.orders, deviceId]);
-  const isAdmin = session?.role === "admin";
-  const isChef = session?.role === "chef";
-  const isStaff = isAdmin || isChef;
-
-  function addToCart(itemId) {
-    const item = state.menu.find((m) => m.id === itemId);
-    if (!item || !item.available) { showToast("This item is not available right now."); return; }
+  function setQty(id, delta) {
     setCart((prev) => {
-      const found = prev.find((l) => l.itemId === itemId);
-      if (found) return prev.map((l) => l.itemId === itemId ? { ...l, qty: l.qty + 1 } : l);
-      return [...prev, { itemId, qty: 1 }];
+      const next = { ...prev };
+      const cur = Number(next[id] || 0);
+      const val = Math.max(0, cur + delta);
+      if (val === 0) delete next[id]; else next[id] = val;
+      return next;
     });
-    showToast(`${item.name} added to your box.`);
-  }
-  function changeQty(itemId, delta) {
-    setCart((prev) => prev.map((l) => l.itemId === itemId ? { ...l, qty: l.qty + delta } : l).filter((l) => l.qty > 0));
   }
 
-  function placeOrder() {
-    if (cart.length === 0) { showToast("Add at least one item to your box first."); return; }
-    if (!custName.trim()) { showToast("Please enter your name."); return; }
-    if (!custPhone.trim()) { showToast("Please enter your phone number."); return; }
-    const items = cart.map((l) => {
-      const item = state.menu.find((m) => m.id === l.itemId);
-      return item ? { itemId: item.id, name: item.name, price: item.price, qty: l.qty } : null;
-    }).filter(Boolean);
-    if (items.length === 0) { showToast("Your cart has unavailable items. Please review it."); return; }
+  function toggleIngredients(id) {
+    setOpenIngredients((p) => ({ ...p, [id]: !p[id] }));
+  }
 
-    const order = {
-      id: orderId(),
-      deviceId,
-      customerName: custName.trim(),
-      phone: custPhone.trim(),
-      note: custNote.trim(),
-      items,
-      total: items.reduce((s, it) => s + it.price * it.qty, 0),
-      status: "pending",
-      createdAt: new Date().toISOString(),
-    };
-
-    setState((prev) => ({ ...prev, orders: [order, ...prev.orders] }));
-
-    const msg = [
-      `Hello ${state.settings.shopName}! I'd like to place an order.`,
-      "",
-      `Order: ${order.id}`,
-      `Name: ${order.customerName}`,
-      `Phone: ${order.phone}`,
-      "",
-      "Items:",
-      ...order.items.map((it) => `- ${it.name} x${it.qty} (${naira(it.price * it.qty)})`),
-      "",
-      `Total: ${naira(order.total)}`,
-      ...(order.note ? [`Note: ${order.note}`] : []),
-      "",
-      "Thank you!",
-    ].join("\n");
-
-    const waNumber = normalizeWhatsAppNumber(state.settings.whatsappNumber);
-    const waUrl = waNumber ? `https://wa.me/${waNumber}?text=${encodeURIComponent(msg)}` : `https://wa.me/?text=${encodeURIComponent(msg)}`;
-    window.open(waUrl, "_blank", "noopener");
-
-    setCart([]);
-    setCustNote("");
-    if (!waNumber) {
-      showToast(`Order ${order.id} saved. Admin should set a WhatsApp number in Settings.`);
-      setOrderHint("Order saved. WhatsApp opened without a shop number because admin has not set one yet.");
-    } else {
-      showToast(`Order ${order.id} placed! WhatsApp opened with your order.`);
-      setOrderHint(`Order ${order.id} saved. If WhatsApp didn't open, check your popup blocker.`);
+  function placeWhatsAppOrder() {
+    if (totalCount === 0) return;
+    const lines = [];
+    lines.push("Hello Snacks Corner and More! I would like to place an order.");
+    lines.push("");
+    lines.push("Order:");
+    for (const item of menu) {
+      const qty = cart[item.id] || 0;
+      if (qty > 0) lines.push(`- ${item.name} x${qty} (${naira(item.price * qty)})`);
     }
-  }
-
-  function handleBulkRequest() {
-    if (!bulkName.trim()) { showToast("Please enter your name for the bulk request."); return; }
-    if (!bulkDetails.trim()) { showToast("Please describe what you need (date, quantity, event)."); return; }
-    const msg = [
-      `Hello ${state.settings.shopName}! I have a bulk/service request.`,
-      "",
-      `Name: ${bulkName.trim()}`,
-      `Request: ${bulkDetails.trim()}`,
-      "",
-      "Please confirm what is possible and the price. Thank you!",
-    ].join("\n");
-    const num = normalizeWhatsAppNumber(state.settings.chefWhatsappNumber) || normalizeWhatsAppNumber(state.settings.whatsappNumber);
-    const url = num ? `https://wa.me/${num}?text=${encodeURIComponent(msg)}` : `https://wa.me/?text=${encodeURIComponent(msg)}`;
+    lines.push("");
+    lines.push(`Total: ${naira(total)}`);
+    if (specialRequest.trim()) {
+      lines.push(`Allergies / special request: ${specialRequest.trim()}`);
+    }
+    lines.push("");
+    lines.push("Please confirm availability and delivery/payment details. Thank you!");
+    const msg = encodeURIComponent(lines.join("\n"));
+    const num = (shop.whatsappNumber || "").replace(/[^\d]/g, "");
+    const url = num ? `https://wa.me/${num}?text=${msg}` : `https://wa.me/?text=${msg}`;
     window.open(url, "_blank", "noopener");
-    if (!num) {
-      setBulkHint("WhatsApp opened, but no Chief Chef/Shop number is configured in Admin Settings yet.");
-      showToast("Request opened in WhatsApp. Set Chief Chef WhatsApp number in Settings.");
-    } else {
-      setBulkHint("Request sent to WhatsApp. The Chief Chef will confirm availability.");
-      showToast("Bulk request opened in WhatsApp for the Chief Chef.");
-    }
-  }
 
-  function login() {
-    const expected = loginRole === "admin" ? state.settings.adminPassword : state.settings.chefPassword;
-    if (!loginPass) { setLoginError("Please enter a password."); return; }
-    if (loginPass !== expected) { setLoginError("Incorrect password for the selected role."); return; }
-    persistSession({ role: loginRole });
-    setLoginPass("");
-    setLoginError("");
-    setStaffTab("tabOrders");
-    showToast(`Signed in as ${loginRole === "admin" ? "Admin" : "Chief Chef"}.`);
-  }
-  function logout() { persistSession(null); showToast("Signed out."); }
-
-  function updateOrderStatus(orderIdToUpdate, status) {
-    setState((prev) => ({
-      ...prev,
-      orders: prev.orders.map((o) => o.id === orderIdToUpdate ? { ...o, status } : o),
-    }));
-    showToast(`Order ${orderIdToUpdate} marked as ${statusLabel(status)}.`);
-  }
-
-  function openItemModal(item = null) {
-    setEditingItem(item);
-    setItemForm(item ? {
-      name: item.name, category: item.category, emoji: item.emoji || "", price: String(item.price),
-      available: item.available ? "true" : "false", ingredients: item.ingredients || ""
-    } : { name: "", category: "", emoji: "", price: "", available: "true", ingredients: "" });
-    setItemError("");
-    setModalOpen(true);
-  }
-  function saveItem() {
-    const name = itemForm.name.trim();
-    const category = itemForm.category.trim();
-    const emoji = itemForm.emoji.trim() || "🍴";
-    const price = Number(itemForm.price);
-    const available = itemForm.available === "true";
-    const ingredients = itemForm.ingredients.trim();
-    if (!name) { setItemError("Item name is required."); return; }
-    if (!category) { setItemError("Category is required."); return; }
-    if (!Number.isFinite(price) || price < 0) { setItemError("Enter a valid price (0 or more)."); return; }
-    setState((prev) => {
-      if (editingItem) {
-        return { ...prev, menu: prev.menu.map((m) => m.id === editingItem.id ? { ...m, name, category, emoji, price, available, ingredients } : m) };
-      }
-      return { ...prev, menu: [...prev.menu, { id: uid(), name, category, emoji, price, available, ingredients }] };
-    });
-    setModalOpen(false);
-    showToast(editingItem ? "Menu item updated." : "Menu item added.");
-  }
-  function deleteItem(itemId) {
-    const item = state.menu.find((m) => m.id === itemId);
-    if (!item) return;
-    if (!window.confirm(`Delete "${item.name}" from the menu?`)) return;
-    setState((prev) => ({ ...prev, menu: prev.menu.filter((m) => m.id !== itemId) }));
-    setCart((prev) => prev.filter((l) => l.itemId !== itemId));
-    showToast("Menu item deleted.");
-  }
-
-  function saveSettings() {
-    const next = {
-      ...state.settings,
-      whatsappNumber: normalizeWhatsAppNumber(settingsForm.whatsappNumber),
-      chefWhatsappNumber: normalizeWhatsAppNumber(settingsForm.chefWhatsappNumber),
-      bannerText: (settingsForm.bannerText || "").trim(),
-      shopName: (settingsForm.shopName || "").trim() || DEFAULT_SETTINGS.shopName,
-      tagline: (settingsForm.tagline || "").trim() || DEFAULT_SETTINGS.tagline,
-      adminPassword: (settingsForm.adminPassword || "").trim(),
-      chefPassword: (settingsForm.chefPassword || "").trim(),
+    // add to local orders list for admin demo
+    const order = {
+      id: "SC-" + Math.floor(1000 + Math.random() * 9000),
+      customer: "Website customer (sample)",
+      time: "Just now",
+      items: menu.filter(m => (cart[m.id]||0) > 0).map(m => ({ name: m.name, qty: cart[m.id] })),
+      total,
+      note: specialRequest.trim(),
+      status: "Pending",
     };
-    if (!next.adminPassword || !next.chefPassword) {
-      setSettingsHint("Passwords cannot be empty.");
-      return;
-    }
-    setState((prev) => ({ ...prev, settings: next }));
-    setSettingsForm(next);
-    setSettingsHint("Settings saved.");
-    showToast("Settings saved.");
+    setOrders((prev) => [order, ...prev]);
+    setCart({});
+    setSpecialRequest("");
   }
 
-  // assistant derived
-  const activeOrders = state.orders.filter((o) => o.status === "pending" || o.status === "preparing");
-  const countsByStatus = {
-    pending: state.orders.filter((o) => o.status === "pending").length,
-    preparing: state.orders.filter((o) => o.status === "preparing").length,
-    ready: state.orders.filter((o) => o.status === "ready").length,
-    delivered: state.orders.filter((o) => o.status === "delivered").length,
-  };
-  const prepCounts = {};
-  activeOrders.forEach((o) => o.items.forEach((it) => { prepCounts[it.name] = (prepCounts[it.name] || 0) + (Number(it.qty) || 0); }));
-  const prepEntries = Object.entries(prepCounts).sort((a, b) => b[1] - a[1]);
-  const alerts = activeOrders
-    .filter((o) => (o.note || "").trim())
-    .map((o) => ({
-      type: /allerg|peanut|nut|milk|dairy|egg|wheat|gluten|soy|fish|shrimp|pepper|spicy/i.test(o.note) ? "allergy" : "note",
-      orderId: o.id, customer: o.customerName, text: o.note,
-    }));
-  const allergenInfo = state.menu.filter((m) => m.ingredients && /contains|may contain|allerg/i.test(m.ingredients)).map((m) => m.name);
-  const filteredStaffOrders = orderFilter === "all" ? state.orders : state.orders.filter((o) => o.status === orderFilter);
+  function submitBulk(e) {
+    e.preventDefault();
+    const text = [
+      "Hello Chief Chef (Snacks Corner and More), I have a request.",
+      "",
+      `Type: ${bulkForm.type}`,
+      `Name: ${bulkForm.name || "(not provided)"}`,
+      `Date: ${bulkForm.date || "(not provided)"}`,
+      `Quantity/guests: ${bulkForm.qty || "(not provided)"}`,
+      `Details: ${bulkForm.details || "(not provided)"}`,
+      "",
+      "Please let me know if this is possible. Thank you!"
+    ].join("\n");
+    const num = (shop.whatsappNumber || "").replace(/[^\d]/g, "");
+    const url = num ? `https://wa.me/${num}?text=${encodeURIComponent(text)}` : `https://wa.me/?text=${encodeURIComponent(text)}`;
 
-  const brand = state.settings.shopName;
-  const brandParts = (() => {
-    const name = brand;
-    const idx = name.toLowerCase().lastIndexOf(" and more");
-    if (idx !== -1) return { main: name.slice(0, idx), and: name.slice(idx + 1) };
-    return { main: name, and: "" };
-  })();
+    const req = {
+      id: "RQ-" + Math.floor(2000 + Math.random() * 9000),
+      type: bulkForm.type,
+      name: bulkForm.name || "Website customer (sample)",
+      date: bulkForm.date || "Not set",
+      qty: bulkForm.qty || "Not set",
+      details: bulkForm.details || "",
+      status: "New",
+    };
+    setRequests((prev) => [req, ...prev]);
+    window.open(url, "_blank", "noopener");
+    setBulkSent("Sent to WhatsApp (sample request saved for the Chef tab).");
+    setBulkForm({ type: "Bulk order", name: "", date: "", qty: "", details: "" });
+  }
+
+  function getBotReply(input) {
+    const q = input.toLowerCase();
+    const has = (...words) => words.some(w => q.includes(w));
+    if (has("allerg", "allergy", "gluten", "nut", "milk", "egg")) {
+      return "For allergies or special ingredients, please use the allergies/special request box or send your question to the Chief Chef. We don’t want to guess — the Chef can confirm what’s safe for you. Would you like to place an order now?";
+    }
+    if (has("price", "cost", "how much")) {
+      const lines = menu.map(m => `${m.name}: ${naira(m.price)}`).join(". ");
+      return `Here are our current prices (sample menu): ${lines}. Ready to add something to your box?`;
+    }
+    if (has("deliver", "pickup", "pick up")) {
+      return `Delivery/pickup info (sample): ${shop.hours}. Delivery fee: ${shop.deliveryFee}. For exact delivery timing, please confirm on WhatsApp when ordering. Want to start an order?`;
+    }
+    if (has("pay", "payment", "transfer", "cash")) {
+      return "Payment details are confirmed on WhatsApp (sample). We don’t show real payment/contact details here. Tap “Order on WhatsApp” when your box is ready and we’ll confirm payment with you.";
+    }
+    if (has("bulk", "party", "event", "cater", "service", "guest")) {
+      return "For bulk orders or services, tap “Request a bulk order or service” below the menu. It opens a form you can send to the Chief Chef. I can also help you pick items for your box now.";
+    }
+    if (has("order", "buy", "whatsapp", "hungry", "menu")) {
+      return "To order: add items with the + buttons, type any allergies/special request, then tap “Order on WhatsApp” in the gold footer. I can help with prices or delivery questions too!";
+    }
+    if (has("hello", "hi", "hey", "good")) {
+      return "Hello! Welcome to Snacks Corner and More 😊 I can help with prices, delivery, payment, bulk orders, or how to place an order. What would you like to know?";
+    }
+    return "I’m an automated assistant. I can help with prices, delivery, payment, bulk orders, and placing an order. For allergy confirmations, I’ll refer you to the Chief Chef. Would you like to order on WhatsApp?";
+  }
+
+  function sendChat(text) {
+    const msg = (text ?? chatInput).trim();
+    if (!msg || chatTyping) return;
+    setChatMessages((prev) => [...prev, { from: "user", text: msg }]);
+    setChatInput("");
+    setChatTyping(true);
+    setTimeout(() => {
+      const reply = getBotReply(msg);
+      setChatMessages((prev) => [...prev, { from: "bot", text: reply }]);
+      setChatTyping(false);
+    }, 400);
+  }
+
+  const salesTotal = useMemo(() => orders.reduce((s,o)=>s + Number(o.total||0), 0), [orders]);
+  const statusOptions = ["Pending", "Preparing", "Ready", "Delivered"];
+
   return (
-    <>
-      <div className="bg-blobs" aria-hidden="true">
-        <span className="blob b1"></span><span className="blob b2"></span><span className="blob b3"></span>
+    <div className="page-shell">
+      {/* Falling gold stars and white snowflakes (decorative) */}
+      <div className="fall-layer" aria-hidden="true">
+        {PARTICLES.map((p) => (
+          <span
+            key={p.id}
+            className={`particle ${p.kind}`}
+            style={{
+              left: `${p.left}%`,
+              fontSize: `${p.size}px`,
+              animationDuration: `${p.duration}s`,
+              animationDelay: `${p.delay}s`,
+            }}
+          >
+            {p.char}
+          </span>
+        ))}
       </div>
 
-      <header className="site-header">
-        <div className="brand" role="button" tabIndex={0} aria-label="Go to menu" onClick={() => setView("menuView")} onKeyDown={(e)=>e.key==="Enter"&&setView("menuView")} title="Go to menu">
-          <img src="/snacks-corner-logo-2400.png" alt="Snacks Corner and More logo" className="brand-logo" />
-          <div>
-            <p className="brand-name">{brandParts.main} {brandParts.and ? <span className="brand-and">{brandParts.and}</span> : null}</p>
-            <p className="brand-tag">{state.settings.tagline}</p>
-          </div>
-        </div>
-        <nav className="top-nav">
-          <button className={`nav-btn ${view==="menuView"?"active":""}`} aria-pressed={view==="menuView"} onClick={() => setView("menuView")}>Menu</button>
-          <button className={`nav-btn ${view==="trackView"?"active":""}`} aria-pressed={view==="trackView"} onClick={() => setView("trackView")}>My Orders</button>
-          <button className={`nav-btn ${view==="staffView"?"active":""}`} aria-pressed={view==="staffView"} onClick={() => setView("staffView")}>Staff</button>
-        </nav>
-      </header>
+      <div className="top-switch">
+        <button
+          type="button"
+          className={`switch-pill ${view === "customer" ? "active" : ""}`}
+          onClick={() => setView("customer")}
+          aria-pressed={view === "customer"}
+        >
+          Customer page
+        </button>
+        <button
+          type="button"
+          className={`switch-pill ${view === "admin" ? "active" : ""}`}
+          onClick={() => setView("admin")}
+          aria-pressed={view === "admin"}
+        >
+          Admin page
+        </button>
+      </div>
 
-      <main>
-        {view === "menuView" && (
-          <section className="view active">
-            <section className="hero">
-              <div className="hero-copy">
-                <p className="eyebrow">Freshly made • Made with love</p>
-                <h1>Pick your cravings,<br /><span className="highlight">we&apos;ll handle the rest.</span></h1>
-                <p className="hero-sub">Small bites and cold drinks made to brighten your day. Build your box and send your order on WhatsApp in one tap.</p>
-                <div className="hero-stats">
-                  <div className="stat"><span className="stat-num">{state.menu.filter(m=>m.available).length}</span><span className="stat-label">treats</span></div>
-                  <div className="stat"><span className="stat-num">100%</span><span className="stat-label">good vibes</span></div>
-                  <div className="stat"><span className="stat-num">Fast</span><span className="stat-label">WhatsApp order</span></div>
-                </div>
-              </div>
-              <div className="hero-card">
-                <div className="hero-card-inner">
-                  <p className="hero-card-top">Today&apos;s mood</p>
-                  <p className="hero-card-big">Sweet. <br />Crunchy. <br /><span className="warm">Yours.</span></p>
-                  <p className="hero-card-note">Hand-packed with care.</p>
-                  <div className="hero-emojis" aria-hidden="true">🧆 🥧 🥤</div>
-                </div>
-              </div>
-            </section>
+      {view === "customer" ? (
+        <>
+          <main className="customer-page">
+            <div className="logo-wrap">
+              <img
+                src="/snacks-corner-logo-2400.png"
+                alt="Snacks Corner and More logo"
+                className="logo-circle"
+              />
+            </div>
 
-            {state.settings.bannerText ? (
-              <div className="banner-strip">
-                <span className="banner-icon">📣</span>
-                <p>{state.settings.bannerText}</p>
+            {shop.bannerReleased && shop.bannerText.trim() ? (
+              <div className="gold-banner" role="status">
+                {shop.bannerText}
               </div>
             ) : null}
 
-            <div className="menu-layout">
-              <div className="menu-main">
-                <div className="section-head">
-                  <div>
-                    <p className="eyebrow">The menu</p>
-                    <h2>Small bites</h2>
-                  </div>
-                  <div className="category-pills">
-                    {categories.map((c) => (
-                      <button key={c} className={`pill ${activeCategory===c?"active":""}`} aria-pressed={activeCategory===c} onClick={() => setActiveCategory(c)}>{c}</button>
-                    ))}
-                  </div>
-                </div>
-                <div className="items-grid">
-                  {visibleItems.length === 0 ? (
-                    <div className="empty-state" style={{gridColumn:"1/-1"}}><div className="empty-icon">🍽️</div><p>No items in this category yet.</p></div>
-                  ) : visibleItems.map((item) => (
-                    <article key={item.id} className={`item-card ${!item.available ? "unavailable" : ""}`}>
-                      <div className="item-emoji">{item.emoji || "🍴"}</div>
-                      <div className="item-cat">{item.category}</div>
-                      <h3 className="item-name">{item.name}</h3>
-                      {item.ingredients ? (
-                        <details className="ingredients">
-                          <summary>Ingredients (sample)</summary>
-                          <p>{item.ingredients}</p>
-                        </details>
-                      ) : null}
-                      <div className="item-bottom">
-                        <div className="item-price">{naira(item.price)}</div>
-                        {!item.available ? <span className="sold-out">Sold out</span> : (() => {
-                          const inCart = cart.find((l) => l.itemId === item.id)?.qty || 0;
-                          return (
-                            <button className="add-btn" aria-label={`Add ${item.name}${inCart ? `, ${inCart} in box` : ""}`} onClick={() => addToCart(item.id)}>
-                              +
-                              {inCart > 0 && <span className="add-count">{inCart}</span>}
+            {groupedMenu.map((group) => (
+              <section key={group.name} aria-labelledby={`group-${group.name}`}>
+                <h2 className="group-title" id={`group-${group.name}`}>{group.name}</h2>
+                <div className="menu-list">
+                  {group.items.map((item) => {
+                    const qty = cart[item.id] || 0;
+                    const open = !!openIngredients[item.id];
+                    return (
+                      <article className="menu-row" key={item.id}>
+                        <div className="menu-row-main">
+                          <div className="food-circle" aria-hidden="true">
+                            {item.photo ? <img src={item.photo} alt="" /> : <span>{item.emoji || "🍽️"}</span>}
+                          </div>
+                          <div>
+                            <p className="item-name">{item.name}</p>
+                            <p className="item-price">{naira(item.price)}</p>
+                            {!item.available ? <span className="sold-out-tag">Sold out</span> : <p className="item-meta">Tap + to add to your box</p>}
+                          </div>
+                          <div className="qty-controls" aria-label={`${item.name} quantity controls`}>
+                            <button
+                              type="button"
+                              className="qty-btn"
+                              aria-label={`Decrease ${item.name}`}
+                              onClick={() => setQty(item.id, -1)}
+                              disabled={qty === 0}
+                            >
+                              −
                             </button>
-                          );
-                        })()}
+                            <span className="qty-num" aria-label={`${item.name} quantity`}>{qty}</span>
+                            <button
+                              type="button"
+                              className="qty-btn"
+                              aria-label={`Increase ${item.name}`}
+                              onClick={() => setQty(item.id, 1)}
+                              disabled={!item.available}
+                            >
+                              +
+                            </button>
+                          </div>
+                        </div>
+
+                        <button
+                          type="button"
+                          className="ingredients-toggle"
+                          onClick={() => toggleIngredients(item.id)}
+                          aria-expanded={open}
+                          aria-controls={`ingredients-${item.id}`}
+                        >
+                          {open ? "Hide ingredients & allergens" : "View ingredients & allergens"}
+                        </button>
+                        {open && (
+                          <div className="ingredients-panel" id={`ingredients-${item.id}`}>
+                            <p><strong>Ingredients:</strong> {item.ingredients}</p>
+                            <p><strong>Amount:</strong> {item.amounts}</p>
+                            <p><strong>Allergens:</strong> {item.allergens}</p>
+                          </div>
+                        )}
+                      </article>
+                    );
+                  })}
+                </div>
+              </section>
+            ))}
+
+            <div className="field-box">
+              <label className="field-label" htmlFor="special-request">Allergies or special requests</label>
+              <textarea
+                id="special-request"
+                className="textarea-input"
+                placeholder="Tell us about allergies or any special request..."
+                value={specialRequest}
+                onChange={(e) => setSpecialRequest(e.target.value)}
+              />
+              <p className="helper-text">For allergy confirmation, the Chief Chef will confirm on WhatsApp.</p>
+            </div>
+
+            <div className="bulk-cta-wrap">
+              <button type="button" className="btn-outline btn-block" onClick={() => { setBulkSent(""); setBulkOpen(true); }}>
+                Request a bulk order or service
+              </button>
+            </div>
+
+            <p className="helper-text" style={{ marginTop: "1rem", textAlign: "center" }}>
+              Menu shown with sample data. Contact details are confirmed by the shop.
+            </p>
+          </main>
+
+          <button type="button" className="ask-us-btn" onClick={() => setChatOpen(true)} aria-haspopup="dialog">
+            Ask us
+          </button>
+
+          <footer className="order-footer">
+            <div className="order-footer-inner">
+              <div>
+                <p className="footer-total-label">Total</p>
+                <p className="footer-total-value">{naira(total)}</p>
+              </div>
+              <button
+                type="button"
+                className="whatsapp-pill"
+                onClick={placeWhatsAppOrder}
+                disabled={totalCount === 0}
+                aria-disabled={totalCount === 0}
+              >
+                Order on WhatsApp
+              </button>
+            </div>
+          </footer>
+        </>
+      ) : (
+        <>
+          <main className="admin-page">
+            <div className="admin-header">
+              <p className="helper-text" style={{ marginBottom: "0.35rem", fontWeight: 800, color: "#f6d47a" }}>Snacks Corner and More</p>
+              <h1 className="admin-title">Admin</h1>
+              <div className="sample-note">Sample data shown for demo. Do not invent real contact details.</div>
+            </div>
+
+            {adminTab === "today" && (
+              <section aria-label="Today">
+                <div className="stat-card">
+                  <p className="stat-label">Today&apos;s sales total</p>
+                  <p className="stat-value">{naira(salesTotal)}</p>
+                  <p className="helper-text">{orders.length} order(s)</p>
+                </div>
+
+                <div className="admin-list">
+                  {orders.map((order) => (
+                    <article className="admin-card" key={order.id}>
+                      <div style={{ display: "flex", justifyContent: "space-between", gap: "0.75rem", alignItems: "flex-start", flexWrap: "wrap" }}>
+                        <div>
+                          <p className="admin-card-title">{order.id} — {order.customer}</p>
+                          <p className="admin-card-meta">{order.time}</p>
+                        </div>
+                        <p className="item-price" style={{ marginTop: 0 }}>{naira(order.total)}</p>
+                      </div>
+                      <ul className="admin-card-items">
+                        {order.items.map((it, idx) => <li key={idx}>{it.name} × {it.qty}</li>)}
+                      </ul>
+                      {order.note ? <p className="admin-card-meta" style={{ marginTop: "0.6rem" }}><strong style={{ color: "#fff8e8" }}>Note:</strong> {order.note}</p> : null}
+                      <div className="status-row" aria-label={`Status for ${order.id}`}>
+                        {statusOptions.map((s) => (
+                          <button
+                            key={s}
+                            type="button"
+                            className={`status-btn ${order.status === s ? "active" : ""}`}
+                            onClick={() => setOrders((prev) => prev.map((o) => o.id === order.id ? { ...o, status: s } : o))}
+                            aria-pressed={order.status === s}
+                          >
+                            {s}
+                          </button>
+                        ))}
                       </div>
                     </article>
                   ))}
                 </div>
-              </div>
+              </section>
+            )}
 
-              <aside className="cart-panel">
-                <div className="cart-card">
-                  <div className="cart-head">
-                    <h3>Your box</h3>
-                    <span className="cart-count">{cartCount}</span>
-                  </div>
-                  <div className="cart-items">
-                    {cart.length === 0 ? (
-                      <div className="cart-empty">
-                        <div className="empty-icon">🧺</div>
-                        <p className="empty-title">Your box is empty</p>
-                        <p className="empty-sub">Add a treat or two to get started.</p>
-                      </div>
-                    ) : cart.map((l) => {
-                      const item = state.menu.find((m) => m.id === l.itemId);
-                      if (!item) return null;
-                      return (
-                        <div className="cart-line" key={l.itemId}>
-                          <div className="cart-line-info">
-                            <p className="cart-line-name">{item.name}</p>
-                            <p className="cart-line-price">{naira(item.price)}</p>
-                          </div>
-                          <div className="qty-ctrl">
-                            <button className="qty-btn" aria-label={`Decrease quantity of ${item.name}`} onClick={() => changeQty(l.itemId, -1)}>−</button>
-                            <span className="qty-num" aria-label={`Quantity ${l.qty}`}>{l.qty}</span>
-                            <button className="qty-btn" aria-label={`Increase quantity of ${item.name}`} onClick={() => changeQty(l.itemId, 1)}>+</button>
-                          </div>
+            {adminTab === "menu" && (
+              <section aria-label="Menu">
+                <div className="admin-list">
+                  {menu.map((item) => (
+                    <article className="admin-card" key={item.id}>
+                      <div style={{ display: "flex", gap: "0.8rem", alignItems: "center" }}>
+                        <div className="food-circle" aria-hidden="true" style={{ width: "3rem", height: "3rem", fontSize: "1.3rem" }}>
+                          <span>{item.emoji || "🍽️"}</span>
                         </div>
-                      );
-                    })}
-                  </div>
-                  <div className="cart-divider"></div>
-                  <div className="cart-total-row">
-                    <span>Total</span>
-                    <span className="cart-total">{naira(cartTotal)}</span>
-                  </div>
-                  <div className="checkout-form">
-                    <label className="field"><span>Your name</span><input type="text" value={custName} onChange={(e)=>setCustName(e.target.value)} placeholder="e.g. Amina" /></label>
-                    <label className="field"><span>Phone number</span><input type="tel" value={custPhone} onChange={(e)=>setCustPhone(e.target.value)} placeholder="e.g. 080..." /></label>
-                    <label className="field"><span>Note (optional)</span><textarea rows={2} value={custNote} onChange={(e)=>setCustNote(e.target.value)} placeholder="Allergies or special requests (e.g. no pepper, milk allergy)..." /></label>
-                    <button className="btn-primary btn-whatsapp" onClick={placeOrder}>
-                      <span className="wa-dot" aria-hidden="true">💬</span>
-                      <span>Place order on WhatsApp</span>
-                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12h14m-6-5 5 5-5 5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg>
-                    </button>
-                    <p className="form-hint">{orderHint}</p>
-                  </div>
-                </div>
-
-                <div className="info-card">
-                  <p className="info-card-title">Allergies or special requests</p>
-                  <p className="info-card-text">Tell us about any allergy. We&apos;ll confirm what&apos;s possible before preparing your order.</p>
-                </div>
-
-                <div className="info-card bulk-card">
-                  <p className="info-card-title">Bulk orders and services</p>
-                  <p className="info-card-text">Feeding a crowd or planning an event?</p>
-                  <div className="bulk-actions">
-                    <input type="text" className="inline-input" aria-label="Your name for bulk request" placeholder="Your name" value={bulkName} onChange={(e)=>setBulkName(e.target.value)} />
-                    <input type="text" className="inline-input" aria-label="Bulk request details" placeholder="What do you need? (date, quantity, event)" value={bulkDetails} onChange={(e)=>setBulkDetails(e.target.value)} />
-                    <button className="btn-secondary" onClick={handleBulkRequest}>Send to the Chief Chef</button>
-                  </div>
-                  <p className="form-hint">{bulkHint}</p>
-                </div>
-
-                <div className="dedication-card">
-                  <p className="dedication-label">A little note</p>
-                  <p className="dedication-text">For my sweet girl<br /><span>You put love into every snack. I put a little into every line of this. I&apos;m so proud of you.</span></p>
-                </div>
-              </aside>
-            </div>
-          </section>
-        )}
-
-        {view === "trackView" && (
-          <section className="view active">
-            <div className="page-head">
-              <div>
-                <p className="eyebrow">Order tracking</p>
-                <h2>My orders</h2>
-                <p className="page-sub">Track orders placed from this device.</p>
-              </div>
-            </div>
-            <div className="orders-list">
-              {myOrders.length === 0 ? (
-                <div className="empty-state">
-                  <div className="empty-icon">🧾</div>
-                  <p><strong>No orders yet.</strong></p>
-                  <p style={{marginTop:6,color:"#755b4e"}}>When you place an order from this device, it will show up here.</p>
-                </div>
-              ) : myOrders.map((o) => (
-                <article className="order-card" key={o.id}>
-                  <div className="order-top">
-                    <div>
-                      <p className="order-id">Order {o.id}</p>
-                      <p className="order-meta">{fmtDate(o.createdAt)}</p>
-                    </div>
-                    <span className={`status-badge status-${o.status}`}>{statusLabel(o.status)}</span>
-                  </div>
-                  <ul className="order-items">
-                    {o.items.map((it, i) => <li key={i}>{it.name} × {it.qty} <span style={{color:"#755b4e"}}>({naira(it.price*it.qty)})</span></li>)}
-                  </ul>
-                  {o.note ? <p className="order-note"><strong>Note:</strong> {o.note}</p> : null}
-                  <div className="order-bottom"><div className="order-total">{naira(o.total)}</div></div>
-                </article>
-              ))}
-            </div>
-          </section>
-        )}
-
-        {view === "staffView" && (
-          <section className="view active">
-            {!isStaff ? (
-              <div className="staff-login">
-                <div className="login-card">
-                  <p className="eyebrow">Staff access</p>
-                  <h2>Sign in</h2>
-                  <p className="page-sub">Admin and Chief Chef access. Use the demo credentials below to explore.</p>
-                  <label className="field"><span>Role</span>
-                    <select value={loginRole} onChange={(e)=>setLoginRole(e.target.value)}>
-                      <option value="admin">Admin</option>
-                      <option value="chef">Chief Chef</option>
-                    </select>
-                  </label>
-                  <label className="field"><span>Password</span><input type="password" value={loginPass} onChange={(e)=>setLoginPass(e.target.value)} placeholder="Enter password" onKeyDown={(e)=>e.key==="Enter"&&login()} /></label>
-                  <button className="btn-primary" onClick={login}>Sign in</button>
-                  <p className="form-hint">Demo: Admin password <code>admin123</code> · Chief Chef password <code>chef123</code></p>
-                  {loginError ? <p className="form-error">{loginError}</p> : null}
-                </div>
-              </div>
-            ) : (
-              <div className="staff-panel">
-                <div className="panel-top">
-                  <div>
-                    <p className="eyebrow">{isAdmin ? "Admin" : "Chief Chef"} workspace</p>
-                    <h2>{isAdmin ? "Admin dashboard" : "Kitchen dashboard"}</h2>
-                    <p className="page-sub">{isAdmin ? "Manage orders, menu items, and shop settings." : "View incoming orders and update their status as you work."}</p>
-                  </div>
-                  <div className="panel-top-actions">
-                    <span className="role-badge">{isAdmin ? "Admin" : "Chief Chef"}</span>
-                    <button className="btn-ghost" onClick={logout}>Sign out</button>
-                  </div>
-                </div>
-
-                <div className="panel-tabs">
-                  {(isAdmin
-                    ? [{id:"tabOrders",label:"Orders"},{id:"tabMenu",label:"Menu management"},{id:"tabAssistant",label:"Kitchen assistant"},{id:"tabSettings",label:"Settings"}]
-                    : [{id:"tabOrders",label:"Orders"},{id:"tabAssistant",label:"Kitchen assistant"}]
-                  ).map((t) => (
-                    <button key={t.id} className={`tab-btn ${staffTab===t.id?"active":""}`} aria-pressed={staffTab===t.id} onClick={()=>setStaffTab(t.id)}>{t.label}</button>
+                        <div>
+                          <p className="admin-card-title">{item.name}</p>
+                          <p className="admin-card-meta">{item.group}</p>
+                        </div>
+                      </div>
+                      <div className="admin-field-row">
+                        <div>
+                          <label className="admin-inline-label" htmlFor={`price-${item.id}`}>Price (₦)</label>
+                          <input
+                            id={`price-${item.id}`}
+                            className="text-input"
+                            type="number"
+                            min="0"
+                            value={item.price}
+                            onChange={(e) => setMenu((prev) => prev.map((m) => m.id === item.id ? { ...m, price: Number(e.target.value || 0) } : m))}
+                          />
+                        </div>
+                        <div>
+                          <span className="admin-inline-label">Availability</span>
+                          <button
+                            type="button"
+                            className={`mini-toggle ${item.available ? "on" : "off"}`}
+                            onClick={() => setMenu((prev) => prev.map((m) => m.id === item.id ? { ...m, available: !m.available } : m))}
+                            aria-pressed={item.available}
+                          >
+                            {item.available ? "Available" : "Sold out"}
+                          </button>
+                        </div>
+                      </div>
+                      <div className="admin-field-row single">
+                        <div>
+                          <label className="admin-inline-label" htmlFor={`ing-${item.id}`}>Ingredients</label>
+                          <input
+                            id={`ing-${item.id}`}
+                            className="text-input"
+                            value={item.ingredients}
+                            onChange={(e) => setMenu((prev) => prev.map((m) => m.id === item.id ? { ...m, ingredients: e.target.value } : m))}
+                          />
+                        </div>
+                      </div>
+                      <div className="admin-field-row single">
+                        <div>
+                          <label className="admin-inline-label" htmlFor={`amt-${item.id}`}>Amount / portion</label>
+                          <input
+                            id={`amt-${item.id}`}
+                            className="text-input"
+                            value={item.amounts}
+                            onChange={(e) => setMenu((prev) => prev.map((m) => m.id === item.id ? { ...m, amounts: e.target.value } : m))}
+                          />
+                        </div>
+                      </div>
+                      <div className="admin-field-row single">
+                        <div>
+                          <label className="admin-inline-label" htmlFor={`alg-${item.id}`}>Allergens</label>
+                          <input
+                            id={`alg-${item.id}`}
+                            className="text-input"
+                            value={item.allergens}
+                            onChange={(e) => setMenu((prev) => prev.map((m) => m.id === item.id ? { ...m, allergens: e.target.value } : m))}
+                          />
+                        </div>
+                      </div>
+                    </article>
                   ))}
                 </div>
-
-                {staffTab === "tabOrders" && (
-                  <div className="panel-tab">
-                    <div className="tab-head">
-                      <h3>Orders</h3>
-                      <div className="tab-head-actions">
-                        <select className="filter-select" aria-label="Filter orders by status" value={orderFilter} onChange={(e)=>setOrderFilter(e.target.value)}>
-                          <option value="all">All orders</option>
-                          <option value="pending">Pending</option>
-                          <option value="preparing">Preparing</option>
-                          <option value="ready">Ready</option>
-                          <option value="delivered">Delivered</option>
-                          <option value="cancelled">Cancelled</option>
-                        </select>
-                      </div>
-                    </div>
-                    <div className="orders-list">
-                      {filteredStaffOrders.length === 0 ? (
-                        <div className="empty-state"><div className="empty-icon">📭</div><p>No orders {orderFilter!=="all" ? "with this status" : "yet"}.</p></div>
-                      ) : filteredStaffOrders.map((o) => (
-                        <article className="order-card" key={o.id}>
-                          <div className="order-top">
-                            <div>
-                              <p className="order-id">Order {o.id}</p>
-                              <p className="order-meta"><strong>{o.customerName}</strong> · {o.phone} · {fmtDate(o.createdAt)}</p>
-                            </div>
-                            <span className={`status-badge status-${o.status}`}>{statusLabel(o.status)}</span>
-                          </div>
-                          <ul className="order-items">
-                            {o.items.map((it,i)=><li key={i}>{it.name} × {it.qty} <span style={{color:"#755b4e"}}>({naira(it.price*it.qty)})</span></li>)}
-                          </ul>
-                          {o.note ? <p className="order-note"><strong>Note:</strong> {o.note}</p> : null}
-                          <div className="order-bottom">
-                            <div className="order-total">{naira(o.total)}</div>
-                            <div className="order-actions">
-                              <select className="status-select" aria-label={`Status for order ${o.id}`} value={o.status} onChange={(e)=>updateOrderStatus(o.id, e.target.value)}>
-                                {["pending","preparing","ready","delivered","cancelled"].map(s => <option key={s} value={s}>{statusLabel(s)}</option>)}
-                              </select>
-                            </div>
-                          </div>
-                        </article>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {staffTab === "tabMenu" && isAdmin && (
-                  <div className="panel-tab">
-                    <div className="tab-head">
-                      <h3>Menu items</h3>
-                      <button className="btn-primary btn-small" onClick={() => openItemModal(null)}>+ Add item</button>
-                    </div>
-                    <div className="table-wrap">
-                      <table className="data-table">
-                        <thead><tr><th>Item</th><th>Category</th><th>Price (₦)</th><th>Available</th><th>Actions</th></tr></thead>
-                        <tbody>
-                          {state.menu.length === 0 ? (
-                            <tr><td colSpan={5} style={{padding:28,textAlign:"center",color:"#755b4e"}}>No menu items yet. Add one to get started.</td></tr>
-                          ) : state.menu.map((item) => (
-                            <tr key={item.id}>
-                              <td><div className="table-item"><div className="table-emoji">{item.emoji || "🍴"}</div><div className="table-name">{item.name}</div></div></td>
-                              <td>{item.category}</td>
-                              <td>{naira(item.price)}</td>
-                              <td>{item.available ? <span className="avail-pill avail-yes">Available</span> : <span className="avail-pill avail-no">Unavailable</span>}</td>
-                              <td><div className="table-actions">
-                                <button className="btn-sm" onClick={()=>openItemModal(item)}>Edit</button>
-                                <button className="btn-sm danger" onClick={()=>deleteItem(item.id)}>Delete</button>
-                              </div></td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  </div>
-                )}
-
-                {staffTab === "tabAssistant" && (
-                  <div className="panel-tab">
-                    <div className="tab-head">
-                      <h3>Kitchen assistant (automated)</h3>
-                      <span className="assist-badge">Auto</span>
-                    </div>
-                    <div className="assistant-grid">
-                      <div className="assist-card">
-                        <p className="assist-card-title">At a glance</p>
-                        <div className="assist-summary">
-                          <div className="assist-stats">
-                            <div className="assist-stat"><span className="assist-stat-num">{countsByStatus.pending}</span><span className="assist-stat-label">Pending</span></div>
-                            <div className="assist-stat"><span className="assist-stat-num">{countsByStatus.preparing}</span><span className="assist-stat-label">Preparing</span></div>
-                            <div className="assist-stat"><span className="assist-stat-num">{countsByStatus.ready}</span><span className="assist-stat-label">Ready</span></div>
-                            <div className="assist-stat"><span className="assist-stat-num">{countsByStatus.delivered}</span><span className="assist-stat-label">Delivered</span></div>
-                          </div>
-                          <p className="assist-note">{activeOrders.length === 0 ? "No active orders right now. Good time to prep ingredients." : `You have ${activeOrders.length} active order(s) to handle.`}</p>
-                        </div>
-                      </div>
-                      <div className="assist-card">
-                        <p className="assist-card-title">Prep checklist (pending/preparing)</p>
-                        <div className="assist-prep">
-                          {prepEntries.length === 0 ? <p className="assist-empty">Nothing to prep right now.</p> : (
-                            <ul className="assist-list">
-                              {prepEntries.map(([name, qty]) => <li key={name}><span className="assist-item-name">{name}</span><span className="assist-item-qty">x{qty}</span></li>)}
-                            </ul>
-                          )}
-                        </div>
-                      </div>
-                      <div className="assist-card">
-                        <p className="assist-card-title">Allergy / note alerts</p>
-                        <div className="assist-alerts">
-                          {alerts.length === 0 ? <p className="assist-empty">No special requests or allergy notes on active orders.</p> : (
-                            <ul className="assist-alert-list">
-                              {alerts.map((a, i) => (
-                                <li className={`assist-alert ${a.type==="allergy"?"is-allergy":""}`} key={i}>
-                                  <div className="assist-alert-top">
-                                    <span className="assist-alert-badge">{a.type==="allergy"?"Allergy/alert":"Note"}</span>
-                                    <span className="assist-alert-order">{a.orderId} · {a.customer}</span>
-                                  </div>
-                                  <p className="assist-alert-text">{a.text}</p>
-                                </li>
-                              ))}
-                            </ul>
-                          )}
-                          {allergenInfo.length > 0 ? <p className="assist-note small">Menu items with allergen info: {allergenInfo.join(", ")}.</p> : null}
-                        </div>
-                      </div>
-                    </div>
-                    <p className="form-hint" style={{textAlign:"left",marginTop:14}}>This assistant is automated from current order data. It flags notes/allergies and summarizes what to prep.</p>
-                  </div>
-                )}
-
-                {staffTab === "tabSettings" && isAdmin && (
-                  <div className="panel-tab">
-                    <div className="tab-head"><h3>Settings</h3></div>
-                    <div className="settings-card">
-                      <label className="field"><span>WhatsApp number for orders (international format, no +)</span><input type="text" value={settingsForm.whatsappNumber} onChange={(e)=>setSettingsForm({...settingsForm, whatsappNumber:e.target.value})} placeholder="e.g. 2348012345678" /><small className="field-help">Customer orders will be sent to this WhatsApp number.</small></label>
-                      <label className="field"><span>Chief Chef WhatsApp number (for bulk/service requests)</span><input type="text" value={settingsForm.chefWhatsappNumber} onChange={(e)=>setSettingsForm({...settingsForm, chefWhatsappNumber:e.target.value})} placeholder="e.g. 2348012345678" /><small className="field-help">Bulk/service requests go here. Falls back to the order number if empty.</small></label>
-                      <label className="field"><span>Banner message</span><input type="text" value={settingsForm.bannerText} onChange={(e)=>setSettingsForm({...settingsForm, bannerText:e.target.value})} placeholder="e.g. Order party packs 2 days ahead." /></label>
-                      <label className="field"><span>Shop name</span><input type="text" value={settingsForm.shopName} onChange={(e)=>setSettingsForm({...settingsForm, shopName:e.target.value})} /></label>
-                      <label className="field"><span>Tagline</span><input type="text" value={settingsForm.tagline} onChange={(e)=>setSettingsForm({...settingsForm, tagline:e.target.value})} /></label>
-                      <div className="settings-row">
-                        <label className="field"><span>Admin password</span><input type="text" value={settingsForm.adminPassword} onChange={(e)=>setSettingsForm({...settingsForm, adminPassword:e.target.value})} /></label>
-                        <label className="field"><span>Chief Chef password</span><input type="text" value={settingsForm.chefPassword} onChange={(e)=>setSettingsForm({...settingsForm, chefPassword:e.target.value})} /></label>
-                      </div>
-                      <button className="btn-primary btn-small" onClick={saveSettings}>Save settings</button>
-                      {settingsHint ? <p className="form-hint" style={{color: settingsHint.includes("saved") ? "#1f7047" : "#b03a3a"}}>{settingsHint}</p> : null}
-                    </div>
-                  </div>
-                )}
-              </div>
+              </section>
             )}
-          </section>
-        )}
-      </main>
 
-      <footer className="site-footer">
-        <p>© {new Date().getFullYear()} {state.settings.shopName} · Made with love.</p>
-      </footer>
+            {adminTab === "chef" && (
+              <section aria-label="Chef">
+                <div className="admin-list">
+                  {requests.length === 0 ? (
+                    <div className="admin-card"><p className="admin-card-meta">No bulk/service requests yet.</p></div>
+                  ) : requests.map((r) => (
+                    <article className="admin-card" key={r.id}>
+                      <p className="admin-card-title">{r.type} — {r.name}</p>
+                      <p className="admin-card-meta">Date: {r.date} · Qty/guests: {r.qty}</p>
+                      <p className="admin-card-meta" style={{ marginTop: "0.6rem" }}>{r.details || "No details."}</p>
+                      <p className="admin-card-meta" style={{ marginTop: "0.6rem" }}><strong style={{ color: "#fff8e8" }}>Status:</strong> {r.status}</p>
+                      <div className="status-row">
+                        <button type="button" className={`status-btn ${r.status === "Accepted" ? "active" : ""}`} onClick={() => setRequests((prev) => prev.map((x) => x.id === r.id ? { ...x, status: "Accepted" } : x))}>Accept</button>
+                        <button type="button" className={`status-btn ${r.status === "Declined" ? "active" : ""}`} onClick={() => setRequests((prev) => prev.map((x) => x.id === r.id ? { ...x, status: "Declined" } : x))}>Decline</button>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              </section>
+            )}
 
-      {modalOpen && (
-        <div className="modal-overlay" onClick={(e)=>{ if(e.target===e.currentTarget) setModalOpen(false); }}>
-          <div className="modal" role="dialog" aria-modal="true" aria-label={editingItem ? "Edit menu item" : "Add menu item"}>
+            {adminTab === "shop" && (
+              <section aria-label="Shop settings">
+                <div className="shop-stack">
+                  <div className="admin-card">
+                    <p className="admin-card-title">Shop status</p>
+                    <p className="admin-card-meta" style={{ marginBottom: "0.8rem" }}>Show customers whether the shop is open.</p>
+                    <button
+                      type="button"
+                      className={`mini-toggle ${shop.open ? "on" : "off"}`}
+                      onClick={() => setShop((p) => ({ ...p, open: !p.open }))}
+                      aria-pressed={shop.open}
+                    >
+                      {shop.open ? "Open" : "Closed"}
+                    </button>
+                  </div>
+
+                  <div className="admin-card">
+                    <p className="admin-card-title">Banner</p>
+                    <p className="admin-card-meta" style={{ marginBottom: "0.8rem" }}>Release the banner to show it on the customer page.</p>
+                    <button
+                      type="button"
+                      className={`mini-toggle ${shop.bannerReleased ? "on" : "off"}`}
+                      onClick={() => setShop((p) => ({ ...p, bannerReleased: !p.bannerReleased }))}
+                      aria-pressed={shop.bannerReleased}
+                      style={{ marginBottom: "0.8rem" }}
+                    >
+                      {shop.bannerReleased ? "Banner released" : "Banner hidden"}
+                    </button>
+                    <label className="admin-inline-label" htmlFor="banner-text">Banner text</label>
+                    <input id="banner-text" className="text-input" value={shop.bannerText} onChange={(e) => setShop((p) => ({ ...p, bannerText: e.target.value }))} />
+                  </div>
+
+                  <div className="admin-card">
+                    <p className="admin-card-title">Contact & details</p>
+                    <div className="admin-field-row single">
+                      <div>
+                        <label className="admin-inline-label" htmlFor="wa-num">WhatsApp number (international format, no +)</label>
+                        <input id="wa-num" className="text-input" value={shop.whatsappNumber} onChange={(e) => setShop((p) => ({ ...p, whatsappNumber: e.target.value }))} placeholder="e.g. 2348012345678" />
+                        <p className="helper-text">Do not invent real contact details. Enter the shop number when ready.</p>
+                      </div>
+                    </div>
+                    <div className="admin-field-row single" style={{ marginTop: "0.8rem" }}>
+                      <div>
+                        <label className="admin-inline-label" htmlFor="hours">Hours</label>
+                        <input id="hours" className="text-input" value={shop.hours} onChange={(e) => setShop((p) => ({ ...p, hours: e.target.value }))} />
+                      </div>
+                    </div>
+                    <div className="admin-field-row single" style={{ marginTop: "0.8rem" }}>
+                      <div>
+                        <label className="admin-inline-label" htmlFor="delivery">Delivery fee</label>
+                        <input id="delivery" className="text-input" value={shop.deliveryFee} onChange={(e) => setShop((p) => ({ ...p, deliveryFee: e.target.value }))} />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </section>
+            )}
+          </main>
+
+          <nav className="bottom-tabs" aria-label="Admin tabs">
+            <div className="bottom-tabs-inner">
+              {[
+                { id: "today", label: "Today" },
+                { id: "menu", label: "Menu" },
+                { id: "chef", label: "Chef" },
+                { id: "shop", label: "Shop" },
+              ].map((t) => (
+                <button key={t.id} type="button" className={`tab-btn ${adminTab === t.id ? "active" : ""}`} onClick={() => setAdminTab(t.id)} aria-pressed={adminTab === t.id}>
+                  {t.label}
+                </button>
+              ))}
+            </div>
+          </nav>
+        </>
+      )}
+
+      {/* Bulk order modal */}
+      {bulkOpen && (
+        <div className="modal-overlay" role="dialog" aria-modal="true" aria-label="Request a bulk order or service" onClick={(e) => { if (e.target === e.currentTarget) setBulkOpen(false); }}>
+          <div className="modal-card">
             <div className="modal-head">
-              <h3>{editingItem ? "Edit item" : "Add item"}</h3>
-              <button className="icon-btn" aria-label="Close" onClick={()=>setModalOpen(false)}>×</button>
-            </div>
-            <div className="modal-body">
-              <label className="field"><span>Name</span><input type="text" value={itemForm.name} onChange={(e)=>setItemForm({...itemForm,name:e.target.value})} placeholder="e.g. Puff-puff (10 pieces)" /></label>
-              <div className="settings-row">
-                <label className="field"><span>Category</span><input type="text" value={itemForm.category} onChange={(e)=>setItemForm({...itemForm,category:e.target.value})} placeholder="e.g. Small bites" /></label>
-                <label className="field"><span>Emoji</span><input type="text" value={itemForm.emoji} onChange={(e)=>setItemForm({...itemForm,emoji:e.target.value})} placeholder="e.g. 🥟" /></label>
+              <div>
+                <h2 className="modal-title">Bulk order or service</h2>
+                <p className="modal-sub">Send your request to the Chief Chef on WhatsApp.</p>
               </div>
-              <div className="settings-row">
-                <label className="field"><span>Price (₦)</span><input type="number" min="0" value={itemForm.price} onChange={(e)=>setItemForm({...itemForm,price:e.target.value})} /></label>
-                <label className="field"><span>Available</span>
-                  <select value={itemForm.available} onChange={(e)=>setItemForm({...itemForm,available:e.target.value})}>
-                    <option value="true">Yes</option>
-                    <option value="false">No</option>
+              <button type="button" className="modal-close" onClick={() => setBulkOpen(false)} aria-label="Close">×</button>
+            </div>
+            <form onSubmit={submitBulk}>
+              <div className="modal-fields">
+                <div>
+                  <label className="field-label" htmlFor="bulk-type">Request type</label>
+                  <select id="bulk-type" className="select-input" value={bulkForm.type} onChange={(e) => setBulkForm((p) => ({ ...p, type: e.target.value }))}>
+                    <option>Bulk order</option>
+                    <option>Service request</option>
+                    <option>Event catering</option>
                   </select>
-                </label>
+                </div>
+                <div>
+                  <label className="field-label" htmlFor="bulk-name">Name</label>
+                  <input id="bulk-name" className="text-input" value={bulkForm.name} onChange={(e) => setBulkForm((p) => ({ ...p, name: e.target.value }))} placeholder="Your name" />
+                </div>
+                <div>
+                  <label className="field-label" htmlFor="bulk-date">Date</label>
+                  <input id="bulk-date" className="text-input" type="date" value={bulkForm.date} onChange={(e) => setBulkForm((p) => ({ ...p, date: e.target.value }))} />
+                </div>
+                <div>
+                  <label className="field-label" htmlFor="bulk-qty">Quantity or guests</label>
+                  <input id="bulk-qty" className="text-input" value={bulkForm.qty} onChange={(e) => setBulkForm((p) => ({ ...p, qty: e.target.value }))} placeholder="e.g. 40 guests / 60 snack packs" />
+                </div>
+                <div>
+                  <label className="field-label" htmlFor="bulk-details">Details</label>
+                  <textarea id="bulk-details" className="textarea-input" value={bulkForm.details} onChange={(e) => setBulkForm((p) => ({ ...p, details: e.target.value }))} placeholder="Tell us what you need..." />
+                </div>
               </div>
-              <label className="field"><span>Ingredients (sample / info)</span><textarea rows={3} value={itemForm.ingredients} onChange={(e)=>setItemForm({...itemForm,ingredients:e.target.value})} placeholder="e.g. Flour 30 g, sugar 5 g... Contains wheat." /></label>
-              {itemError ? <p className="form-error">{itemError}</p> : null}
-            </div>
-            <div className="modal-foot">
-              <button className="btn-ghost" onClick={()=>setModalOpen(false)}>Cancel</button>
-              <button className="btn-primary btn-small" onClick={saveItem}>Save item</button>
-            </div>
+              {bulkSent ? <p className="helper-text" style={{ marginTop: "0.8rem", color: "#f6d47a" }}>{bulkSent}</p> : null}
+              <div className="modal-actions">
+                <button type="submit" className="btn-gold">Send to the Chief Chef</button>
+                <button type="button" className="btn-dark" onClick={() => setBulkOpen(false)}>Close</button>
+              </div>
+            </form>
           </div>
         </div>
       )}
 
-      <div className={`toast ${toast ? "show" : ""}`} aria-live="polite">{toast}</div>
-    </>
+      {/* Chat modal */}
+      {chatOpen && (
+        <div className="modal-overlay" role="dialog" aria-modal="true" aria-label="Ask us chat" onClick={(e) => { if (e.target === e.currentTarget) setChatOpen(false); }}>
+          <div className="chat-card">
+            <div className="chat-head">
+              <div>
+                <h2 className="modal-title" style={{ fontSize: "1.35rem" }}>Ask us</h2>
+                <span className="chat-label">Automated assistant</span>
+              </div>
+              <button type="button" className="modal-close" onClick={() => setChatOpen(false)} aria-label="Close chat">×</button>
+            </div>
+            <div className="chat-messages" aria-live="polite">
+              {chatMessages.map((m, i) => (
+                <div key={i} className={`chat-bubble ${m.from === "user" ? "user" : "bot"}`}>{m.text}</div>
+              ))}
+              {chatTyping ? <div className="chat-bubble bot">Typing...</div> : null}
+              <div ref={chatEndRef} />
+            </div>
+            <div className="chat-quick" aria-label="Quick questions">
+              {["Prices", "Delivery", "Payment", "Bulk order"].map((q) => (
+                <button key={q} type="button" className="quick-chip" onClick={() => sendChat(q)}>{q}</button>
+              ))}
+            </div>
+            <div className="chat-input-row">
+              <input
+                className="text-input"
+                aria-label="Type your question"
+                placeholder="Ask a question..."
+                value={chatInput}
+                onChange={(e) => setChatInput(e.target.value)}
+                onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); sendChat(); } }}
+              />
+              <button type="button" className="send-btn" onClick={() => sendChat()} aria-label="Send message">Send</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
   );
 }
