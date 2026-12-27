@@ -585,7 +585,7 @@ export default function Home() {
 
                 <div className="dedication-card">
                   <p className="dedication-label">A little note</p>
-                  <p className="dedication-text">For my sweet girl<br /><span>You put love into every snack. I put a little into every line of this. I&apos;m so proud of you.</span></p>
+                  <p className="dedication-text">For Aisha Aminu, Hafizah, B.sc, CEO, CSV<br /><span>You put love into every snack. I put a little into every line of this. I&apos;m so proud of you.</span></p>
                 </div>
               </aside>
             </div>
