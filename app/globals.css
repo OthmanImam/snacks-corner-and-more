@@ -669,3 +669,13 @@ button, .nav-btn, .pill, .add-btn, .qty-btn, .tab-btn, .btn-sm, .status-select, 
 }
 [data-theme="dark"] .bg-blobs { opacity: 0.15; }
 [data-theme="dark"] .logo-circle, [data-theme="dark"] .brand-logo { background: #1b1710; }
+
+/* header theme toggle placement */
+.header-theme-toggle {
+  margin-left: auto;
+  white-space: nowrap;
+}
+@media (max-width: 700px) {
+  .header-theme-toggle { order: 3; margin-left: 0; }
+  .top-nav { order: 4; }
+}

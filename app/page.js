@@ -420,11 +420,11 @@ export default function Home() {
         <nav className="top-nav">
           <button className={`nav-btn ${view==="menuView"?"active":""}`} aria-pressed={view==="menuView"} onClick={() => setView("menuView")}>Menu</button>
           <button className={`nav-btn ${view==="trackView"?"active":""}`} aria-pressed={view==="trackView"} onClick={() => setView("trackView")}>My Orders</button>
-          <button className={`nav-btn ${view==="staffView"?"active":""}`} aria-pressed={view==="staffView"} onClick={() => setView("staffView")}>Staff</button>
-                  <button type="button" className="theme-toggle" onClick={() => setTheme((t) => t === "dark" ? "light" : "dark")} aria-pressed={theme === "dark"} aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}>
-            {theme === "dark" ? "? Light" : "?? Dark"}
-          </button>
+          <button className={`nav-btn ${view==="staffView"?"active":""}`} aria-pressed={view==="staffView"} onClick={() => setView("staffView")}>Staff login</button>
         </nav>
+        <button type="button" className="theme-toggle header-theme-toggle" onClick={() => setTheme((t) => t === "dark" ? "light" : "dark")} aria-pressed={theme === "dark"} aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}>
+          {theme === "dark" ? "? Light mode" : "?? Dark mode"}
+        </button>
       </header>
 
       <main>
@@ -565,6 +565,12 @@ export default function Home() {
                     <button className="btn-secondary" onClick={handleBulkRequest}>Send to the Chief Chef</button>
                   </div>
                   <p className="form-hint">{bulkHint}</p>
+                </div>
+
+                <div className="info-card">
+                  <p className="info-card-title">Staff access</p>
+                  <p className="info-card-text">Admin or Chief Chef? Sign in to manage orders, menu, and kitchen updates.</p>
+                  <button className="btn-secondary" style={{marginTop:"12px"}} onClick={() => setView("staffView")}>Staff login</button>
                 </div>
 
                 <div className="dedication-card">
