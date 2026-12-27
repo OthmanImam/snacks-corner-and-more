@@ -75,6 +75,14 @@ npm run build
 npm start
 ```
 
+### Deploy to Render
+
+1. In the [Render Dashboard](https://dashboard.render.com/), choose **New > Blueprint**.
+2. Connect `OthmanImam/snacks-corner-and-more` and deploy the `render.yaml` blueprint.
+3. Render builds the Next.js app and serves it as a web service. No environment variables are required.
+
+The app currently stores its data in browser `localStorage`, so menu changes and orders are not shared across browsers or devices.
+
 ## Usage
 
 1. **Set WhatsApp numbers (important):** go to **Staff > Admin > Settings** and set:
