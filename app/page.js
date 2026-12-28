@@ -422,6 +422,17 @@ export default function Home() {
       </div>
       ) : null}
 
+      <button
+        type="button"
+        className="theme-fab"
+        onClick={toggleTheme}
+        aria-pressed={isDark}
+        aria-label={themeLabel}
+        title={themeLabel}
+      >
+        <span key={theme} className="theme-fab-icon" aria-hidden="true">{isDark ? "\u2600" : "\u263E"}</span>
+      </button>
+
       <header className="site-header">
         <div className="brand" role="button" tabIndex={0} aria-label="Go to menu" onClick={() => setView("menuView")} onKeyDown={(e)=>e.key==="Enter"&&setView("menuView")} title="Go to menu">
           <img src="/snacks-corner-logo-2400.png" alt="Snacks Corner and More logo" className="brand-logo" />
@@ -825,9 +836,6 @@ export default function Home() {
 
       <footer className="site-footer">
         <p>{"\u00A9"} {new Date().getFullYear()} {state.settings.shopName} {"\u00B7"} Made with love.</p>
-        <button type="button" className="theme-toggle footer-theme-toggle" onClick={toggleTheme} aria-pressed={isDark} aria-label={themeLabel} title={themeLabel}>
-          <span className="theme-icon" aria-hidden="true">{isDark ? "☀" : "☾"}</span>
-        </button>
       </footer>
 
       {modalOpen && (

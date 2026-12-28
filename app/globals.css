@@ -2,26 +2,27 @@
   /* Brand */
   --gold: #f2a91f;
   --gold-deep: #d8920f;
+  --gold-text: #8a5a00; /* readable gold text/headings in light mode */
   --text-on-gold: #111;
   --font-main: 'Bricolage Grotesque', system-ui, -apple-system, sans-serif;
 
   /* Light theme (default) */
-  --bg: #fff9f2;
-  --bg-warm: #fff3e3;
-  --ink: #1a140d;
-  --ink-soft: #5a4a3a;
-  --ink-muted: #766657;
-  --cream: #fffdf9;
-  --line: #eadfce;
-  --line-strong: #d9c7ac;
-  --card: #fffdf9;
+  --bg: #fffaf0;
+  --bg-warm: #fff6e6;
+  --ink: #1f1808;
+  --ink-soft: #4a3f2a;
+  --ink-muted: #6a5d45;
+  --cream: #ffffff;
+  --line: #ead9b0;
+  --line-strong: #d8c28f;
+  --card: #ffffff;
   --input-bg: #ffffff;
-  --input-border: #d9c7ac;
-  --modal-bg: #fffdf9;
-  --header-bg: rgba(255,249,242,0.94);
+  --input-border: #ead9b0;
+  --modal-bg: #ffffff;
+  --header-bg: rgba(255,250,240,0.94);
   --shadow: 0 8px 28px rgba(50, 30, 10, 0.08);
   --shadow-soft: 0 4px 14px rgba(50, 30, 10, 0.06);
-  --brand-pale: #fff1d6;
+  --brand-pale: #fff3d6;
   --danger: #d95c5c;
   --danger-pale: #fdeaea;
   --ok: #2f8a5b;
@@ -56,6 +57,7 @@
   --ok-pale: #1e2d1d;
   --warn-pale: #33280f;
   --blue-pale: #1a2233;
+  --gold-text: #f2a91f;
 }
 *, *::before, *::after { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
@@ -729,3 +731,56 @@ button, .nav-btn, .pill, .add-btn, .qty-btn, .tab-btn, .btn-sm, .status-select, 
 body { transition: background-color var(--transition), color var(--transition); }
 
 .dedication-text .dedication-title { font-size: 13px; font-weight: 700; color: var(--ink-muted); margin-top: 4px; margin-bottom: 2px; letter-spacing: 0.2px; }
+
+/* Readable gold text in light mode */
+.brand-and, .eyebrow, .highlight, .hero-card-big .warm, .dedication-label, .price, .item-price, .cart-total {
+  color: var(--gold-text);
+}
+[data-theme="dark"] .brand-and,
+[data-theme="dark"] .eyebrow,
+[data-theme="dark"] .highlight,
+[data-theme="dark"] .hero-card-big .warm,
+[data-theme="dark"] .dedication-label,
+[data-theme="dark"] .price,
+[data-theme="dark"] .item-price,
+[data-theme="dark"] .cart-total { color: var(--gold); }
+
+/* Fixed theme toggle (top-right) */
+.theme-fab {
+  position: fixed;
+  top: calc(1rem + env(safe-area-inset-top));
+  right: calc(1rem + env(safe-area-inset-right));
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 50%;
+  border: 2px solid var(--gold);
+  background: var(--gold);
+  color: #111;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  z-index: 80;
+  box-shadow: 0 6px 18px rgba(0,0,0,0.18);
+  cursor: pointer;
+}
+.theme-fab:hover { filter: brightness(1.04); }
+.theme-fab:active { transform: scale(0.98); }
+.theme-fab-icon {
+  display: inline-block;
+  font-size: 1.25rem;
+  line-height: 1;
+  transition: transform 200ms ease, opacity 200ms ease;
+  transform: rotate(0deg);
+  opacity: 1;
+}
+.theme-fab:active .theme-fab-icon { transform: rotate(45deg) scale(0.9); opacity: 0.85; }
+
+/* stronger blue tint for snowflakes in light mode (if ever shown) */
+.particle.snow { color: #ffffff; opacity: 0.95; text-shadow: 0 0 6px #5fa8ff, 0 0 2px #8bb8e8; }
+
+@media (prefers-reduced-motion: reduce) {
+  .theme-fab-icon { transition: none !important; }
+}
