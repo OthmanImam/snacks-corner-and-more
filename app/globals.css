@@ -748,8 +748,9 @@ body { transition: background-color var(--transition), color var(--transition); 
 /* Fixed theme toggle (top-right) */
 .theme-fab {
   position: fixed;
-  top: calc(1rem + env(safe-area-inset-top));
+  top: 50%;
   right: calc(1rem + env(safe-area-inset-right));
+  transform: translateY(-50%);
   width: 44px;
   height: 44px;
   min-width: 44px;
@@ -764,10 +765,13 @@ body { transition: background-color var(--transition), color var(--transition); 
   padding: 0;
   z-index: 80;
   box-shadow: 0 6px 18px rgba(0,0,0,0.18);
-  cursor: pointer;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
 }
-.theme-fab:hover { filter: brightness(1.04); }
-.theme-fab:active { transform: scale(0.98); }
+.theme-fab:active { cursor: grabbing; }
+.theme-fab:hover { filter: brightness(1.05); }
+.theme-fab:active { cursor: grabbing; }
 .theme-fab-icon {
   display: inline-block;
   font-size: 1.25rem;

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 const STORAGE_KEY = "scam_v1";
 const DEVICE_KEY = "scam_device_v1";
@@ -103,6 +103,8 @@ export default function Home() {
   const [state, setState] = useState(seedState());
   const [hydrated, setHydrated] = useState(false);
   const [theme, setTheme] = useState("light");
+  const [fabPos, setFabPos] = useState({ top: null, left: null }); // null = default middle-right
+  const fabDrag = useRef({ dragging: false, moved: false, startX: 0, startY: 0, origTop: 0, origLeft: 0 });
   const [session, setSession] = useState(null);
   const [view, setView] = useState("menuView");
   const [activeCategory, setActiveCategory] = useState("All");
@@ -168,6 +170,61 @@ export default function Home() {
   }, [toast]);
 
   function showToast(msg) { setToast(msg); }
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem("scam_theme_fab_pos");
+      if (raw) {
+        const pos = JSON.parse(raw);
+        if (pos && typeof pos.top === "number" && typeof pos.left === "number") setFabPos({ top: pos.top, left: pos.left });
+      }
+    } catch {}
+  }, []);
+
+  function clampFab(top, left) {
+    const size = 52;
+    const maxTop = (typeof window !== "undefined" ? window.innerHeight : 800) - size - 8;
+    const maxLeft = (typeof window !== "undefined" ? window.innerWidth : 400) - size - 8;
+    return { top: Math.min(Math.max(8, top), Math.max(8, maxTop)), left: Math.min(Math.max(8, left), Math.max(8, maxLeft)) };
+  }
+  function onFabPointerDown(e) {
+    const rect = e.currentTarget.getBoundingClientRect();
+    fabDrag.current = { dragging: true, moved: false, startX: e.clientX, startY: e.clientY, origTop: rect.top, origLeft: rect.left, pointerId: e.pointerId };
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+  }
+  function onFabPointerMove(e) {
+    const d = fabDrag.current;
+    if (!d.dragging) return;
+    const dx = e.clientX - d.startX;
+    const dy = e.clientY - d.startY;
+    if (Math.abs(dx) > 4 || Math.abs(dy) > 4) d.moved = true;
+    if (!d.moved) return;
+    e.preventDefault();
+    setFabPos(clampFab(d.origTop + dy, d.origLeft + dx));
+  }
+  function onFabPointerUp(e) {
+    const d = fabDrag.current;
+    if (!d.dragging) return;
+    d.dragging = false;
+    try { e.currentTarget.releasePointerCapture?.(d.pointerId); } catch {}
+    if (d.moved) {
+      setFabPos((cur) => {
+        if (cur.top !== null && cur.left !== null) {
+          try { localStorage.setItem("scam_theme_fab_pos", JSON.stringify(cur)); } catch {}
+        }
+        return cur;
+      });
+    }
+  }
+  function onFabClick(e) {
+    if (fabDrag.current.moved) {
+      fabDrag.current.moved = false;
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
+    toggleTheme();
+  }
+
   function toggleTheme() { setTheme((t) => (t === "dark" ? "light" : "dark")); }
   const isDark = theme === "dark";
   const themeLabel = isDark ? "Switch to Light mode" : "Switch to Dark mode";
@@ -425,10 +482,15 @@ export default function Home() {
       <button
         type="button"
         className="theme-fab"
-        onClick={toggleTheme}
+        onClick={onFabClick}
+        onPointerDown={onFabPointerDown}
+        onPointerMove={onFabPointerMove}
+        onPointerUp={onFabPointerUp}
+        onPointerCancel={onFabPointerUp}
         aria-pressed={isDark}
         aria-label={themeLabel}
-        title={themeLabel}
+        title={themeLabel + " (drag to move)"}
+        style={fabPos.top !== null && fabPos.left !== null ? { top: fabPos.top, left: fabPos.left, right: "auto", transform: "none" } : undefined}
       >
         <span key={theme} className="theme-fab-icon" aria-hidden="true">{isDark ? "\u2600" : "\u263E"}</span>
       </button>
